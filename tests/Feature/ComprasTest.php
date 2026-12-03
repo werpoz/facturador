@@ -282,8 +282,11 @@ class ComprasTest extends TestCase
 
     public function test_vendedor_no_ve_compras(): void
     {
+        $this->svc->registrar($this->empresa, $this->datos());
         $this->entrarComo('vendedor@demo.pe');
+
         $this->get('/admin/'.$this->empresa->ruc.'/compras')->assertForbidden();
+        Livewire::test(\App\Filament\Resources\Kardex\Pages\ListKardex::class)->assertTableColumnHidden('compra.documento');
     }
 
     private function assertRechaza(string $campo, callable $accion): void

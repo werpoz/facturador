@@ -97,6 +97,7 @@ class CuentasPorPagarTest extends TestCase
 
         $this->assertRechaza('monto', fn () => $this->svc->registrarPago($compra, $this->pago('118.01')));
         $this->assertRechaza('monto', fn () => $this->svc->registrarPago($compra, $this->pago('0')));
+        $this->assertRechaza('monto', fn () => $this->svc->registrarPago($compra, $this->pago('0.001'))); // redondea a 0.00
         $this->assertSame('118.00', (string) $compra->fresh()->saldo);
         $this->assertSame(0, $compra->pagos()->count());
     }

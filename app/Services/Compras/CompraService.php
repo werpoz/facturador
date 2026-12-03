@@ -156,6 +156,9 @@ class CompraService
 
             $monto = BigDecimal::of($datos['monto'])->toScale(2, RoundingMode::HalfUp);
             $saldo = BigDecimal::of($compra->saldo);
+            if (! $monto->isPositive()) { // 0.001 pasa "gt:0" pero se registraría como 0.00
+                throw ValidationException::withMessages(['monto' => 'El monto debe ser de al menos S/ 0.01.']);
+            }
             if ($monto->isGreaterThan($saldo)) {
                 throw ValidationException::withMessages(['monto' => "El pago supera lo que falta pagar (S/ {$saldo})."]);
             }

@@ -90,6 +90,7 @@ class KardexResource extends Resource
                 TextColumn::make('compra.documento')->label('Compra')->color('primary')->placeholder('-')
                     ->url(fn (MovimientoStock $record) => $record->compra_id && CompraResource::canViewAny()
                         ? CompraResource::getUrl('view', ['record' => $record->compra_id]) : null)
+                    ->visible(fn () => CompraResource::canViewAny()) // el vendedor no ve compras
                     ->visibleFrom('lg'),
                 TextColumn::make('motivo')->placeholder('-')->wrap()->visibleFrom('lg'),
                 TextColumn::make('user.name')->label('Usuario')->placeholder('Sistema')->visibleFrom('lg'),
