@@ -38,7 +38,7 @@ enum RolEmpresa: string implements HasColor, HasLabel
         return match ($this) {
             self::Admin => 'Acceso total: configuración, usuarios, anulaciones y devoluciones.',
             self::Vendedor => 'Emite facturas y boletas y registra clientes. No puede anular, devolver ni cambiar precios.',
-            self::Contador => 'Solo consulta: ventas, comprobantes, reportes y bitácora. No puede emitir ni modificar.',
+            self::Contador => 'Solo consulta: ventas, compras, comprobantes, reportes y bitácora. No puede emitir ni modificar.',
         };
     }
 
@@ -57,6 +57,7 @@ enum RolEmpresa: string implements HasColor, HasLabel
                 Permiso::VerVentas,
                 Permiso::VerProductos,
                 Permiso::VerBitacora,
+                Permiso::VerCompras,
             ],
         };
     }
