@@ -70,7 +70,8 @@ class GiorCliente
     /** La clave incluye las credenciales: si la empresa las cambia, el token viejo deja de usarse. */
     private function claveCache(Empresa $empresa): string
     {
-        $huella = hash('sha256', $empresa->pse_entorno.'|'.$empresa->pse_usuario.'|'.$empresa->pse_password);
+        // HMAC con la clave de la app: quien lea la caché no puede adivinar la contraseña por fuerza bruta
+        $huella = hash_hmac('sha256', $empresa->pse_entorno.'|'.$empresa->pse_usuario.'|'.$empresa->pse_password, (string) config('app.key'));
 
         return "gior-token:{$empresa->id}:{$huella}";
     }

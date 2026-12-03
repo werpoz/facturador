@@ -33,6 +33,7 @@ class EditarEmpresa extends EditTenantProfile
                 ->label('Probar conexión con Gior')
                 ->icon('heroicon-o-signal')
                 ->color('gray')
+                ->tooltip('Prueba el usuario y la contraseña guardados: guarda antes si los cambiaste')
                 ->visible(fn () => $this->tenant->pse_proveedor === 'gior')
                 ->action(function () {
                     $cliente = app(GiorCliente::class);
