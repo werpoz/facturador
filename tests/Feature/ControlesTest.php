@@ -29,6 +29,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Validation\ValidationException;
+use App\Filament\Resources\Ventas\Pages\ViewVenta;
 use Livewire\Livewire;
 use LogicException;
 use Tests\TestCase;
@@ -261,8 +262,8 @@ class ControlesTest extends TestCase
 
         // En pantalla ni siquiera ve la opción ni los botones
         Livewire::test(CreateComprobante::class)->assertDontSee('Nota de crédito')->assertSee('Boleta de venta');
-        $this->get('/admin/'.$this->empresa->ruc.'/ventas/'.$boleta->venta_id)
-            ->assertOk()->assertDontSee('Anular venta')->assertDontSee('Devolver productos');
+        $this->get('/admin/'.$this->empresa->ruc.'/ventas/'.$boleta->venta_id)->assertOk();
+        Livewire::test(ViewVenta::class, ['record' => $boleta->venta_id])->assertActionHidden('nota_credito');
         $this->assertFalse(ComprobanteResource::canEdit($nc));
     }
 

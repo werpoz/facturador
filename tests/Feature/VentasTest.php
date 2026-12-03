@@ -270,13 +270,17 @@ class VentasTest extends TestCase
 
         Livewire::test(ViewVenta::class, ['record' => $venta->getRouteKey()])
             ->assertSee('F001-00000001')
-            ->assertActionVisible('devolver')
-            ->assertActionVisible('anular')
+            ->assertActionVisible('nota_credito')
+            ->assertActionDoesNotExist('devolver')
+            ->assertActionDoesNotExist('descuento')
+            ->assertActionDoesNotExist('anular')
             ->assertActionHidden('corregir');
 
-        // "Anular venta" abre la nota de crédito ya armada: motivo 01 y sustento escritos
-        Livewire::withQueryParams(['referencia' => $factura->id, 'motivo' => '01'])->test(CreateComprobante::class)
-            ->assertSet('data.motivo_codigo', '01')
+        // "Nota de crédito" abre la nota con el comprobante ya copiado; el motivo lo elige el usuario
+        // y al elegirlo se escribe el sustento sugerido
+        Livewire::withQueryParams(['referencia' => $factura->id])->test(CreateComprobante::class)
+            ->assertSet('data.motivo_codigo', null)
+            ->set('data.motivo_codigo', '01')
             ->assertSet('data.motivo_descripcion', 'Anulación de la operación')
             ->call('guardarYEmitir')
             ->assertHasNoFormErrors();
@@ -284,10 +288,9 @@ class VentasTest extends TestCase
         $venta->refresh();
         $this->assertSame(EstadoVenta::Anulada, $venta->estado);
 
-        // Una venta anulada ya no ofrece devolver ni anular
+        // Una venta anulada ya no ofrece otra nota de crédito
         Livewire::test(ViewVenta::class, ['record' => $venta->getRouteKey()])
-            ->assertActionHidden('devolver')
-            ->assertActionHidden('anular');
+            ->assertActionHidden('nota_credito');
     }
 
     public function test_las_ventas_de_otra_empresa_no_son_visibles(): void

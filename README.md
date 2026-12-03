@@ -182,8 +182,14 @@ VENTA V-000001 ── Factura F001-1 (original)  ── aceptada ──► venta
 **Dónde enganchar stock y caja:** el evento `App\Events\ComprobanteAceptado` se dispara una sola vez, cuando SUNAT acepta.
 Los efectos del negocio deben colgarse de ahí (un *listener*), para que un comprobante rechazado nunca mueva el inventario.
 
-**Acciones en lenguaje simple** (pantalla de la venta): *Devolver productos*, *Aplicar descuento* y *Anular venta* abren la nota de crédito
-ya armada con el motivo SUNAT correcto (07, 04 y 01).
+**Nota de crédito** (pantalla de la venta): un solo botón abre la nota con el comprobante ya copiado; ahí se elige el motivo
+(01 anulación, 04 descuento, 07 devolución por ítem, etc.) y el sustento se sugiere solo.
+
+Hay **dos formas de anular** un comprobante ante SUNAT, y no son lo mismo:
+- **Comunicación de baja** (facturas) o **resumen diario** (boletas): cuando se emitió por error y el cliente no lo usó.
+  Tiene plazo (7 días calendario) y el número queda anulado. *Todavía no está implementada* (ver pendientes).
+- **Nota de crédito motivo 01**: cuando el cliente ya tiene el comprobante (por ejemplo, lo registró para su crédito fiscal)
+  o venció el plazo de la baja. Es lo que hace este sistema.
 
 **Régimen tributario:** cada empresa indica su régimen. En el **Nuevo RUS** el sistema oculta la factura, no crea series F y bloquea su emisión.
 

@@ -160,7 +160,19 @@ class ComprobanteForm
                             ->options(fn (Get $get) => self::tipo($get) === TipoComprobante::NotaDebito
                                 ? ['01' => '01 - Intereses por mora', '02' => '02 - Aumento en el valor', '03' => '03 - Penalidades / otros conceptos']
                                 : MotivoNotaCredito::class)
-                            ->required(fn (Get $get) => self::tipo($get)?->esNota()),
+                            ->required(fn (Get $get) => self::tipo($get)?->esNota())
+                            ->helperText(fn (Get $get) => self::tipo($get) === TipoComprobante::NotaCredito
+                                ? '01 anula la operación cuando el cliente ya tiene el comprobante (p. ej. lo usó para su crédito fiscal). '
+                                    .'Si se emitió por error y el cliente no lo usó, corresponde la comunicación de baja, no una nota.'
+                                : null)
+                            ->live()
+                            ->afterStateUpdated(function (Set $set, Get $get, $state) {
+                                // Sugerir el sustento al elegir el motivo, sin pisar lo que el usuario ya escribió
+                                $motivo = self::tipo($get) === TipoComprobante::NotaCredito ? MotivoNotaCredito::tryFrom((string) $state) : null;
+                                if ($motivo && blank($get('motivo_descripcion'))) {
+                                    $set('motivo_descripcion', $motivo->sustentoSugerido());
+                                }
+                            }),
                         TextInput::make('motivo_descripcion')
                             ->label('Sustento')
                             ->required(fn (Get $get) => self::tipo($get)?->esNota())
