@@ -13,20 +13,20 @@ class Empresa extends Model implements HasName
 {
     use RegistraBitacora;
 
-    protected array $bitacoraOcultar = ['pse_token'];
+    protected array $bitacoraOcultar = ['pse_password'];
 
     protected $fillable = [
         'ruc', 'regimen_tributario', 'bloquear_venta_sin_stock', 'razon_social', 'nombre_comercial', 'direccion', 'ubigeo',
         'departamento', 'provincia', 'distrito', 'telefono', 'email', 'logo',
-        'pse_proveedor', 'pse_entorno', 'pse_token',
+        'pse_proveedor', 'pse_entorno', 'pse_usuario', 'pse_password',
     ];
 
-    protected $hidden = ['pse_token'];
+    protected $hidden = ['pse_password'];
 
     protected function casts(): array
     {
         return [
-            'pse_token' => 'encrypted',
+            'pse_password' => 'encrypted',
             'regimen_tributario' => RegimenTributario::class,
             'bloquear_venta_sin_stock' => 'boolean',
         ];

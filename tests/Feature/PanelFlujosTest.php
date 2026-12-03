@@ -101,11 +101,11 @@ class PanelFlujosTest extends TestCase
             ->call('register')
             ->assertHasFormErrors(['ruc' => 'unique']);
 
-        // Elegir Gior exige token
+        // Elegir Gior exige el usuario y la contraseña que entrega Gior
         Livewire::test(RegistrarEmpresa::class)
             ->fillForm(['ruc' => '20601234567', 'razon_social' => 'X', 'pse_proveedor' => 'gior'])
             ->call('register')
-            ->assertHasFormErrors(['pse_token']);
+            ->assertHasFormErrors(['pse_usuario', 'pse_password']);
     }
 
     // ───────────────────────── Factura: error → corregir → emitir ─────────────────────────

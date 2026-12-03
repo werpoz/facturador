@@ -320,8 +320,7 @@ class FlujosTest extends TestCase
 
     public function test_gior_aceptado_rechazado_y_caido(): void
     {
-        $this->empresa->update(['pse_proveedor' => 'gior', 'pse_token' => 'token-de-prueba']);
-        config(['facturacion.gior.url_beta' => 'https://pse.test/api']);
+        $this->conectarGiorDePrueba($this->empresa);
 
         Http::fakeSequence('pse.test/*')
             ->push(['aceptado' => true, 'codigo' => '0', 'mensaje' => 'Aceptada', 'hash' => 'abc', 'enlace_pdf' => 'https://pse.test/f.pdf'])
@@ -344,7 +343,7 @@ class FlujosTest extends TestCase
         }
         $this->assertSame(EstadoComprobante::Error, Comprobante::latest('id')->first()->estado);
 
-        Http::assertSent(fn ($r) => $r->hasHeader('Authorization', 'Bearer token-de-prueba'));
+        Http::assertSent(fn ($r) => $r->hasHeader('Authorization', 'Bearer jwt-prueba'));
     }
 
     public function test_rechazado_se_corrige_duplicando_como_borrador(): void

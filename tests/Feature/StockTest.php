@@ -143,8 +143,7 @@ class StockTest extends TestCase
 
     public function test_si_sunat_rechaza_el_stock_vuelve_y_al_corregir_sale_de_nuevo(): void
     {
-        $this->empresa->update(['pse_proveedor' => 'gior', 'pse_token' => 't']);
-        config(['facturacion.gior.url_beta' => 'https://pse.test/api']);
+        $this->conectarGiorDePrueba($this->empresa);
         Http::fakeSequence('pse.test/*')
             ->push(['aceptado' => false, 'codigo' => '2800', 'mensaje' => 'Rechazado'])
             ->push(['aceptado' => true, 'codigo' => '0', 'mensaje' => 'Aceptada']);

@@ -209,8 +209,7 @@ class AuditoriaTest extends TestCase
     public function test_un_error_del_proveedor_no_se_confunde_con_un_rechazo_de_sunat(): void
     {
         Queue::fake();
-        $this->empresa->update(['pse_proveedor' => 'gior', 'pse_token' => 't']);
-        config(['facturacion.gior.url_beta' => 'https://pse.test/api']);
+        $this->conectarGiorDePrueba($this->empresa);
 
         $respuestas = [
             'token vencido' => Http::response(['message' => 'Unauthenticated'], 401),
@@ -221,6 +220,7 @@ class AuditoriaTest extends TestCase
 
         foreach ($respuestas as $caso => $respuesta) {
             Http::swap(new Factory);
+            $this->conectarGiorDePrueba($this->empresa); // tras un 401 el token se descarta: se vuelve a obtener
             Http::fake(['pse.test/*' => $respuesta]);
             $c = $this->svc->emitir($this->borrador([['P002', 1]]));
 
@@ -239,6 +239,7 @@ class AuditoriaTest extends TestCase
 
         // Solo un rechazo explícito es definitivo
         Http::swap(new Factory);
+        $this->conectarGiorDePrueba($this->empresa);
         Http::fake(['pse.test/*' => Http::response(['aceptado' => false, 'codigo' => '2800', 'mensaje' => 'Dato no permitido'])]);
         $c = $this->svc->emitir($this->borrador([['P002', 1]]));
         (new EnviarComprobanteJob($c->id))->handle($this->svc);
@@ -253,8 +254,7 @@ class AuditoriaTest extends TestCase
         $this->assertTrue($prueba->simulado);
 
         // La empresa conecta su PSE real con ese comprobante todavía pendiente
-        $this->empresa->update(['pse_proveedor' => 'gior', 'pse_token' => 't']);
-        config(['facturacion.gior.url_beta' => 'https://pse.test/api']);
+        $this->conectarGiorDePrueba($this->empresa);
         Http::fake();
 
         (new EnviarComprobanteJob($prueba->id))->handle($this->svc);

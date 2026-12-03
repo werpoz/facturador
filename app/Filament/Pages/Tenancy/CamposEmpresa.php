@@ -67,7 +67,7 @@ class CamposEmpresa
                     ->live(),
                 Select::make('pse_entorno')
                     ->label('Entorno')
-                    ->options(['beta' => 'Beta (pruebas)', 'produccion' => 'Producción'])
+                    ->options(['beta' => 'Demo (pruebas)', 'produccion' => 'Producción'])
                     ->default('beta')
                     ->required()
                     ->rule(fn ($get) => function (string $attribute, $value, \Closure $fail) use ($get) {
@@ -75,14 +75,22 @@ class CamposEmpresa
                             $fail('El proveedor simulado no puede usarse en producción: elige un PSE real.');
                         }
                     }),
-                TextInput::make('pse_token')
-                    ->label('Token / API key')
+                // Gior entrega a cada cuenta un usuario y una contraseña (no un token fijo)
+                TextInput::make('pse_usuario')
+                    ->label('Usuario de Gior')
+                    ->placeholder('USER20…')
+                    ->maxLength(100)
+                    ->visible(fn ($get) => $get('pse_proveedor') === 'gior')
+                    ->required(fn ($get) => $get('pse_proveedor') === 'gior'),
+                TextInput::make('pse_password')
+                    ->label('Contraseña de Gior')
                     ->password()
                     ->revealable()
-                    ->dehydrated(fn (?string $state) => filled($state)) // vacío = conservar el actual
-                    ->required(fn ($get, ?Empresa $record) => $get('pse_proveedor') === 'gior' && blank($record?->pse_token))
-                    ->helperText('Se guarda cifrado. Déjalo vacío para mantener el actual.')
-                    ->columnSpanFull(),
+                    ->maxLength(255)
+                    ->visible(fn ($get) => $get('pse_proveedor') === 'gior')
+                    ->dehydrated(fn (?string $state) => filled($state)) // vacío = conservar la actual
+                    ->required(fn ($get, ?Empresa $record) => $get('pse_proveedor') === 'gior' && blank($record?->pse_password))
+                    ->helperText('Se guarda cifrada. Déjala vacía para mantener la actual.'),
             ]);
     }
 }

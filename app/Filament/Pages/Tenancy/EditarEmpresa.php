@@ -4,6 +4,8 @@ namespace App\Filament\Pages\Tenancy;
 
 use App\Enums\Permiso;
 use App\Services\Facturacion\EmisionService;
+use App\Services\Facturacion\Gior\GiorCliente;
+use App\Services\Facturacion\Gior\GiorException;
 use App\Support\Permisos;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
@@ -27,6 +29,23 @@ class EditarEmpresa extends EditTenantProfile
     protected function getHeaderActions(): array
     {
         return [
+            Action::make('probarConexion')
+                ->label('Probar conexión con Gior')
+                ->icon('heroicon-o-signal')
+                ->color('gray')
+                ->visible(fn () => $this->tenant->pse_proveedor === 'gior')
+                ->action(function () {
+                    $cliente = app(GiorCliente::class);
+                    $cliente->olvidarToken($this->tenant); // probar de verdad, no con un token guardado
+                    try {
+                        $cliente->token($this->tenant);
+                        $entorno = $this->tenant->pse_entorno === 'produccion' ? 'producción' : 'demo';
+                        Notification::make()->success()->title('Conexión con Gior correcta')
+                            ->body("Usuario y contraseña válidos en el entorno {$entorno}.")->send();
+                    } catch (GiorException $e) {
+                        Notification::make()->danger()->title('No se pudo conectar con Gior')->body($e->getMessage())->send();
+                    }
+                }),
             Action::make('borrarPruebas')
                 ->label('Borrar datos de prueba')
                 ->icon('heroicon-o-trash')

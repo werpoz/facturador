@@ -88,8 +88,7 @@ class ControlesTest extends TestCase
 
     private function usarGior(): void
     {
-        $this->empresa->update(['pse_proveedor' => 'gior', 'pse_token' => 'token']);
-        config(['facturacion.gior.url_beta' => 'https://pse.test/api']);
+        $this->conectarGiorDePrueba($this->empresa);
         Http::fake(['pse.test/*' => Http::response(['aceptado' => true, 'codigo' => '0', 'mensaje' => 'Aceptada', 'hash' => 'HASHREAL=='])]);
     }
 
@@ -385,7 +384,7 @@ class ControlesTest extends TestCase
         $this->assertEquals(['59.90', '39.90'], $registro->cambios['precio_unitario']);
 
         // Los secretos se registran sin mostrar su valor
-        $this->empresa->update(['pse_token' => 'super-secreto', 'pse_entorno' => 'produccion']);
+        $this->empresa->update(['pse_password' => 'super-secreto', 'pse_entorno' => 'produccion']);
         $cambio = Bitacora::where('modelo_tipo', 'Empresa')->latest('id')->first();
         $this->assertSame(['beta', 'produccion'], $cambio->cambios['pse_entorno']);
         $this->assertStringNotContainsString('super-secreto', json_encode($cambio->cambios));

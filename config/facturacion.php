@@ -29,11 +29,13 @@ return [
         'gior' => GiorProvider::class,
     ],
 
-    // TODO: Reemplazar con los datos reales de la documentación de Gior Technology
+    // Gior Technology (https://github.com/giorsac/Gior-Technology-Services). Las credenciales NO van aquí:
+    // cada empresa guarda su propio usuario y contraseña en "Datos de la empresa".
     'gior' => [
-        'url_beta' => env('GIOR_URL_BETA', 'https://beta.example-gior.pe/api'),
-        'url_produccion' => env('GIOR_URL_PRODUCCION', 'https://api.example-gior.pe/api'),
-        'endpoint_emitir' => env('GIOR_ENDPOINT_EMITIR', '/comprobantes'),
+        'url_demo' => env('GIOR_URL_DEMO') ?: 'https://demo-api.sendfact.com',
+        'url_produccion' => env('GIOR_URL_PRODUCCION') ?: 'https://api.sendfact.com',
+        // TODO (T2): reemplazar por sign → send → status según la documentación
+        'endpoint_emitir' => '/api/comprobantes',
         'timeout' => (int) env('GIOR_TIMEOUT', 30),
     ],
 ];

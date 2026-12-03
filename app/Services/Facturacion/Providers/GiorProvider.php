@@ -4,6 +4,7 @@ namespace App\Services\Facturacion\Providers;
 
 use App\Enums\EstadoComprobante;
 use App\Models\Comprobante;
+use App\Services\Facturacion\Gior\GiorCliente;
 use App\Services\Facturacion\PayloadBuilder;
 use App\Services\Facturacion\PseProvider;
 use App\Services\Facturacion\RespuestaPse;
@@ -20,7 +21,7 @@ use RuntimeException;
  */
 class GiorProvider implements PseProvider
 {
-    public function __construct(private PayloadBuilder $payload) {}
+    public function __construct(private PayloadBuilder $payload, private GiorCliente $cliente) {}
 
     public function nombre(): string
     {
@@ -31,22 +32,19 @@ class GiorProvider implements PseProvider
     {
         $empresa = $comprobante->empresa;
 
-        if (blank($empresa->pse_token)) {
-            throw new RuntimeException('La empresa no tiene configurado el token del PSE.');
-        }
-
-        $base = $empresa->pse_entorno === 'produccion'
-            ? config('facturacion.gior.url_produccion')
-            : config('facturacion.gior.url_beta');
+        $base = $this->cliente->urlBase($empresa);
 
         $request = $this->transformar($this->payload->construir($comprobante));
 
-        $http = Http::withToken($empresa->pse_token)
+        $http = Http::withToken($this->cliente->token($empresa))
             ->acceptJson()
             ->timeout(config('facturacion.gior.timeout'))
             ->post(rtrim($base, '/').config('facturacion.gior.endpoint_emitir'), $request);
 
         $json = $http->json();
+        if ($http->status() === 401) {
+            $this->cliente->olvidarToken($empresa); // el próximo reintento pide un token nuevo
+        }
 
         // "Rechazado" es definitivo: quema el número y devuelve el stock. Por eso SOLO se acepta como tal
         // una respuesta bien formada en la que el PSE dice explícitamente que SUNAT lo rechazó.
