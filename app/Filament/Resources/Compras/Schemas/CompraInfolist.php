@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Compras\Schemas;
 
 use App\Enums\FormaPagoCompra;
 use App\Models\Compra;
+use App\Models\PagoCompra;
 use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\RepeatableEntry\TableColumn;
 use Filament\Infolists\Components\TextEntry;
@@ -50,6 +51,30 @@ class CompraInfolist
                     TextEntry::make('pagado')->label('Pagado')->money('PEN', locale: 'es_PE')->inlineLabel()->color('success'),
                     TextEntry::make('saldo')->label('Por pagar')->money('PEN', locale: 'es_PE')->inlineLabel()
                         ->weight('bold')->color(fn (Compra $record) => $record->saldo > 0 ? 'warning' : 'gray'),
+                ]),
+
+            Section::make('Pagos al proveedor')
+                ->columnSpanFull()
+                ->visible(fn (Compra $record) => $record->pagos->isNotEmpty())
+                ->schema([
+                    RepeatableEntry::make('pagos')
+                        ->hiddenLabel()
+                        ->table([
+                            TableColumn::make('Fecha'),
+                            TableColumn::make('Medio'),
+                            TableColumn::make('N.° de operación'),
+                            TableColumn::make('Monto'),
+                            TableColumn::make('Registrado por'),
+                        ])
+                        ->schema([
+                            TextEntry::make('fecha')->date('d/m/Y'),
+                            TextEntry::make('medio'),
+                            TextEntry::make('referencia')->placeholder('-'),
+                            TextEntry::make('monto')->money('PEN', locale: 'es_PE')
+                                ->color(fn (PagoCompra $record) => $record->anulado_at ? 'gray' : null)
+                                ->helperText(fn (PagoCompra $record) => $record->anulado_at ? 'Anulado con la compra' : null),
+                            TextEntry::make('user.name')->placeholder('Sistema'),
+                        ]),
                 ]),
 
             Section::make('Productos')

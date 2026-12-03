@@ -121,6 +121,68 @@ class CompraService
     }
 
     /**
+     * Registra un pago al proveedor por una compra a crédito y actualiza lo que falta pagar.
+     *
+     * @param  array{fecha?:mixed, medio?:mixed, monto?:mixed, referencia?:?string}  $datos
+     */
+    public function registrarPago(Compra $compra, array $datos): Compra
+    {
+        Permisos::exigir(Permiso::GestionarCompras, $compra->empresa, 'No tienes permiso para registrar pagos a proveedores.');
+
+        if (($datos['medio'] ?? null) instanceof \BackedEnum) {
+            $datos['medio'] = $datos['medio']->value;
+        }
+
+        $validator = Validator::make($datos, [
+            'fecha' => ['required', 'date', 'after_or_equal:'.$compra->fecha_emision->toDateString(), 'before_or_equal:today'],
+            'medio' => ['required', new Enum(MedioPago::class)],
+            'monto' => ['required', 'numeric', 'gt:0'],
+            'referencia' => ['nullable', 'string', 'max:255'],
+        ], [
+            'fecha.after_or_equal' => 'El pago no puede ser anterior a la fecha de la compra.',
+            'fecha.before_or_equal' => 'La fecha del pago no puede ser futura.',
+            'monto.gt' => 'El monto debe ser mayor a cero.',
+        ]);
+        $validator->validate();
+
+        return DB::transaction(function () use ($compra, $datos) {
+            $compra = Compra::query()->lockForUpdate()->findOrFail($compra->id);
+
+            if (! in_array($compra->estado, EstadoCompra::conSaldo(), true)) {
+                throw ValidationException::withMessages(['compra' => $compra->estado === EstadoCompra::Anulada
+                    ? 'La compra está anulada.'
+                    : 'La compra no tiene saldo pendiente.']);
+            }
+
+            $monto = BigDecimal::of($datos['monto'])->toScale(2, RoundingMode::HalfUp);
+            $saldo = BigDecimal::of($compra->saldo);
+            if ($monto->isGreaterThan($saldo)) {
+                throw ValidationException::withMessages(['monto' => "El pago supera lo que falta pagar (S/ {$saldo})."]);
+            }
+
+            $pago = $compra->pagos()->create([
+                'empresa_id' => $compra->empresa_id,
+                'fecha' => $datos['fecha'],
+                'medio' => $datos['medio'],
+                'monto' => (string) $monto,
+                'referencia' => $datos['referencia'] ?? null,
+                'user_id' => auth()->id(),
+            ]);
+
+            $nuevoSaldo = $saldo->minus($monto);
+            $compra->update([
+                'pagado' => (string) BigDecimal::of($compra->pagado)->plus($monto),
+                'saldo' => (string) $nuevoSaldo,
+                'estado' => $nuevoSaldo->isZero() ? EstadoCompra::Pagada : EstadoCompra::Parcial,
+            ]);
+
+            Bitacora::registrar('pagó', "Pagó S/ {$monto} ({$pago->medio->getLabel()}) de la ".$compra->etiquetaBitacora(), $compra);
+
+            return $compra;
+        }, attempts: 3);
+    }
+
+    /**
      * Anula una compra registrada por error: retira del stock lo que sumó y deja de ser deuda.
      * Solo sin pagos hechos después (los de una compra al contado se anulan con ella).
      */
