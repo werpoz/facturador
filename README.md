@@ -44,6 +44,7 @@ php artisan facturador:crear-admin tu@correo.com --nombre="Tu Nombre"
 | Impresión | Representación impresa A4 y ticket 80 mm con QR, hash y monto en letras |
 | Dashboard | Ventas del día/mes, comparación con el mes anterior, comprobantes por atender |
 | Auditoría | Tabla `logs_envio` con cada request/response al PSE |
+| Compras | Proveedores, compras al contado o crédito que suman stock, pagos a proveedores y cuentas por pagar |
 
 ## Punto de venta (POS)
 `Ventas → Punto de venta` (o el acceso rápido **POS**). Pensado primero para celular:
@@ -71,6 +72,7 @@ Cada producto puede llevar control de stock (los servicios no). **El stock es si
 | Se emite una nota de crédito por **devolución o anulación** (motivos 01, 02, 06, 07) | Vuelve a entrar |
 | Nota de crédito por descuento, nota de débito, un borrador | No se mueve |
 | SUNAT **rechaza** el comprobante | Se revierte solo; al emitir el corregido, vuelve a salir |
+| Se **registra una compra** a un proveedor | Entra (y sale si la compra se anula) |
 | Llega mercadería, hay una merma o se hace un conteo | Movimiento manual desde *Productos → Ingresar / ajustar stock* (solo administradores) |
 
 - **Vender sin stock:** por defecto se permite (queda en negativo y el POS avisa), para no frenar una venta real por un
@@ -256,6 +258,23 @@ php artisan test
 | SUNAT rechaza | Estado **Rechazado** con código y mensaje; botón **"Corregir y volver a emitir"** crea un borrador nuevo |
 | Validación local falla | Queda en **borrador** y se abre el formulario de edición con el motivo |
 
+## Compras y cuentas por pagar
+*Compras → Compras* (solo el administrador registra; el contador consulta; el vendedor no lo ve).
+
+1. **Registrar compra:** proveedor (se puede crear ahí mismo), tipo de documento, serie y número, fecha y los productos
+   recibidos con su **costo con IGV**, tal como figura en el documento. Los montos se calculan como en las ventas.
+2. **Contado:** se indica con qué se pagó y la compra queda *Pagada*. **Crédito:** se indica el vencimiento y queda *Por pagar*.
+3. **Registrar pago** (desde el detalle de la compra): fecha, medio y monto; se puede pagar en partes
+   (*Pago parcial*) hasta llegar a *Pagada*. Nunca se paga más de lo que falta.
+4. **Cuentas por pagar:** las pestañas *Por pagar* y *Vencidas* del listado, con el total adeudado y lo vencido arriba.
+
+Reglas que garantiza (`app/Services/Compras/CompraService.php`):
+- **Todo o nada:** si algo falla no queda compra, ni ítems, ni stock sumado, ni pago.
+- Lo que controla stock entra al kardex como *Compra a proveedor*, enlazado a la compra.
+- Un mismo documento del proveedor no se registra dos veces (`00000123` y `123` son el mismo).
+- Una compra no se edita: se **anula** con un motivo y se vuelve a registrar. Al anular se retira del stock lo que sumó
+  (si esa mercadería ya se vendió, no se puede) y se anula su pago al contado. Una compra a crédito con pagos no se anula.
+
 ## Pendientes sugeridos
 - [ ] Consulta de RUC/DNI para autocompletar clientes (`ClienteResource::campos()`, hay un TODO)
 - [ ] Comunicación de baja / resumen de anulación de boletas (según soporte Gior)
@@ -263,4 +282,5 @@ php artisan test
 - [ ] Detracciones, retenciones, percepciones e ICBPER
 - [ ] Envío del comprobante por correo/WhatsApp al cliente
 - [ ] Reporte de ventas en Excel / registro de ventas para el contador
+- [ ] Registro de Compras (PLE/SIRE) e IGV de compras en reportes
 - [ ] Guía de remisión electrónica

@@ -66,6 +66,16 @@ class DatabaseSeeder extends Seeder
         }
 
         foreach ([
+            ['20100130204', 'DISTRIBUIDORA TECNOLÓGICA DEL PERÚ S.A.C.', '014567890'],
+            ['20505050501', 'LIBRERÍA MAYORISTA LIMA E.I.R.L.', null],
+        ] as [$ruc, $nombre, $telefono]) {
+            $empresa->proveedores()->firstOrCreate(
+                ['tipo_documento' => TipoDocumentoIdentidad::Ruc, 'numero_documento' => $ruc],
+                ['razon_social' => $nombre, 'telefono' => $telefono],
+            );
+        }
+
+        foreach ([
             // código, descripción, unidad, precio, IGV, stock (null = no lleva stock), mínimo
             ['P001', 'Laptop 15" Core i5', UnidadMedida::Unidad, '2499.00', TipoAfectacionIgv::Gravado, 5, 2],
             ['P002', 'Mouse inalámbrico', UnidadMedida::Unidad, '59.90', TipoAfectacionIgv::Gravado, 40, 10],

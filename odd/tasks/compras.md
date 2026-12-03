@@ -23,7 +23,7 @@ Branch: `feat/compras` · Delivery: ask-on-risk · Test runner: PHPUnit via `doc
 | T1 | S1, S8 | inline | done (RED: ComponentNotFound → GREEN 133 passed) | see git log |
 | T2 | S2, S3, S4, S6, S8 | inline | done (RED 15 failed → GREEN 150 passed) | see git log |
 | T3 | S5, S7 | inline | done (RED 8 failed → GREEN 158 passed) | see git log |
-| T4 | S9 | inline | pending | |
+| T4 | S9 | inline | done (159 passed) | see git log |
 
 Route evidence: units depend on each other (T2 needs T1's proveedores, T3 needs T2's compras), so no parallel-writer reason; inline.
 

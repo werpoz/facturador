@@ -55,6 +55,13 @@ class ProveedoresTest extends TestCase
         $this->assertTrue(Bitacora::where('descripcion', 'like', '%20999888777%')->exists());
     }
 
+    public function test_la_empresa_demo_trae_proveedores(): void
+    {
+        $this->assertTrue($this->empresa->proveedores()->where('numero_documento', '20100130204')->exists());
+        $this->seed(DatabaseSeeder::class); // se puede correr de nuevo sin duplicar
+        $this->assertSame(2, $this->empresa->proveedores()->count());
+    }
+
     public function test_no_se_repite_el_documento_en_la_misma_empresa(): void
     {
         $this->empresa->proveedores()->create([
