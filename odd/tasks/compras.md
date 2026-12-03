@@ -21,7 +21,7 @@ Branch: `feat/compras` · Delivery: ask-on-risk · Test runner: PHPUnit via `doc
 | ID | Specs | Route | Status | Commit |
 |---|---|---|---|---|
 | T1 | S1, S8 | inline | done (RED: ComponentNotFound → GREEN 133 passed) | see git log |
-| T2 | S2, S3, S4, S6, S8 | inline | pending | |
+| T2 | S2, S3, S4, S6, S8 | inline | done (RED 15 failed → GREEN 150 passed) | see git log |
 | T3 | S5, S7 | inline | pending | |
 | T4 | S9 | inline | pending | |
 
@@ -31,3 +31,4 @@ Route evidence: units depend on each other (T2 needs T1's proveedores, T3 needs 
 
 - **L1 (2026-12-03, user):** "el sistema se ve bien pro falta compras creo" → chose option "2 por el momeento" = "Básico + cuentas por pagar: lo anterior, más compras a crédito, pagos al proveedor y saldo pendiente", where básico = "registrar la factura del proveedor (RUC, serie-número, fecha, ítems, costo e IGV) y que eso sume stock automáticamente".
 - **L2:** Conventions mapped (tenancy via Filament `empresa()`, `Permiso` enum, `StockService::mover()` single stock path, `MedioPago` reusable, BigDecimal money, PHPUnit + DatabaseSeeder). `pagos` is tied to ventas, so supplier payments get their own table `pagos_compra`.
+- **L3 (T2):** Decisions: voided purchases free their document number (`vigente` NULL in unique index) so a mistaken registration can be re-entered; credit purchases with payments cannot be voided; contado payment is voided with its purchase. Filament auto-assigns the active tenant on create, so cross-company test data is inserted with `DB::table`. `StockService::mover()` gained a trailing `?Compra $compra` param (existing callers unchanged; full suite green).

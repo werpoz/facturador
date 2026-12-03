@@ -47,6 +47,11 @@ class MovimientoStock extends Model
         return $this->belongsTo(Comprobante::class);
     }
 
+    public function compra(): BelongsTo
+    {
+        return $this->belongsTo(Compra::class);
+    }
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);

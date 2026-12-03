@@ -62,6 +62,11 @@ class Empresa extends Model implements HasName
         return $this->hasMany(Proveedor::class);
     }
 
+    public function compras(): HasMany
+    {
+        return $this->hasMany(Compra::class);
+    }
+
     protected static function booted(): void
     {
         static::deleting(function (Empresa $e) {

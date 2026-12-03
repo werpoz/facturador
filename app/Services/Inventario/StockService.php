@@ -4,6 +4,7 @@ namespace App\Services\Inventario;
 
 use App\Enums\TipoComprobante;
 use App\Enums\TipoMovimientoStock;
+use App\Models\Compra;
 use App\Models\Comprobante;
 use App\Models\MovimientoStock;
 use App\Models\Producto;
@@ -201,8 +202,9 @@ class StockService
         ?Comprobante $comprobante = null,
         ?string $motivo = null,
         bool $exigirDisponible = false,
+        ?Compra $compra = null,
     ): MovimientoStock {
-        return DB::transaction(function () use ($productoId, $cantidad, $tipo, $comprobante, $motivo, $exigirDisponible) {
+        return DB::transaction(function () use ($productoId, $cantidad, $tipo, $comprobante, $motivo, $exigirDisponible, $compra) {
             $delta = (string) $cantidad->toScale(4, RoundingMode::HalfUp);
 
             $sql = 'update productos set stock = stock + ? where id = ?';
@@ -230,6 +232,7 @@ class StockService
                 'cantidad' => $delta,
                 'stock_resultante' => $producto->stock,
                 'comprobante_id' => $comprobante?->id,
+                'compra_id' => $compra?->id,
                 'motivo' => $motivo,
                 'user_id' => auth()->id(),
             ]);

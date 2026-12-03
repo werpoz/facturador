@@ -6,6 +6,7 @@ use App\Enums\TipoDocumentoIdentidad;
 use App\Models\Concerns\RegistraBitacora;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /** A quién le compra la empresa. */
 class Proveedor extends Model
@@ -29,6 +30,11 @@ class Proveedor extends Model
     public function empresa(): BelongsTo
     {
         return $this->belongsTo(Empresa::class);
+    }
+
+    public function compras(): HasMany
+    {
+        return $this->hasMany(Compra::class);
     }
 
     public function getEtiquetaAttribute(): string

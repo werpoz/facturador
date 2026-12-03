@@ -41,6 +41,8 @@ class ProveedorResource extends Resource
 
     protected static ?string $slug = 'proveedores';
 
+    protected static ?string $tenantRelationshipName = 'proveedores';
+
     protected static ?string $recordTitleAttribute = 'razon_social';
 
     /** Campos reutilizables (también los usa el "nuevo proveedor" rápido del formulario de compra) */
@@ -112,6 +114,7 @@ class ProveedorResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn ($query) => $query->withCount('compras'))
             ->columns([
                 TextColumn::make('tipo_documento')->label('Tipo')->badge()->visibleFrom('md'),
                 TextColumn::make('resumen')->label('Proveedor')->hiddenFrom('md')->wrap()
@@ -124,7 +127,8 @@ class ProveedorResource extends Resource
             ])
             ->recordActions([
                 EditAction::make(),
-                DeleteAction::make(),
+                // Un proveedor con compras no se puede borrar: son registros contables
+                DeleteAction::make()->hidden(fn (Proveedor $record) => $record->compras_count > 0),
             ])
             ->defaultSort('razon_social');
     }

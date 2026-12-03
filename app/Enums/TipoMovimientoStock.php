@@ -14,6 +14,8 @@ enum TipoMovimientoStock: string implements HasColor, HasLabel
     case Ajuste = 'ajuste';           // conteo físico: se corrige al número real
     case Merma = 'merma';             // pérdida, daño, vencimiento, robo
     case Reversion = 'reversion';     // SUNAT rechazó el comprobante: se deshace su movimiento
+    case Compra = 'compra';           // mercadería comprada a un proveedor
+    case AnulacionCompra = 'anulacion_compra'; // la compra se anuló: se retira lo que había sumado
 
     public function getLabel(): string
     {
@@ -25,6 +27,8 @@ enum TipoMovimientoStock: string implements HasColor, HasLabel
             self::Ajuste => 'Ajuste por conteo',
             self::Merma => 'Merma o pérdida',
             self::Reversion => 'Reversión (comprobante rechazado)',
+            self::Compra => 'Compra a proveedor',
+            self::AnulacionCompra => 'Anulación de compra',
         };
     }
 
@@ -32,10 +36,10 @@ enum TipoMovimientoStock: string implements HasColor, HasLabel
     {
         return match ($this) {
             self::Inicial, self::Ajuste => 'gray',
-            self::Ingreso, self::Devolucion => 'success',
+            self::Ingreso, self::Devolucion, self::Compra => 'success',
             self::Venta => 'primary',
             self::Merma => 'danger',
-            self::Reversion => 'warning',
+            self::Reversion, self::AnulacionCompra => 'warning',
         };
     }
 

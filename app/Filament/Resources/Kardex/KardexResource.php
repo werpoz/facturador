@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Kardex;
 use App\Enums\Permiso;
 use App\Enums\TipoMovimientoStock;
 use App\Filament\Concerns\EtiquetasEnEspanol;
+use App\Filament\Resources\Compras\CompraResource;
 use App\Filament\Resources\Comprobantes\ComprobanteResource;
 use App\Filament\Resources\Kardex\Pages\ListKardex;
 use App\Models\MovimientoStock;
@@ -69,7 +70,7 @@ class KardexResource extends Resource
         $cantidad = fn (MovimientoStock $record) => ((float) $record->cantidad > 0 ? '+' : '').StockService::fmt($record->cantidad);
 
         return $table
-            ->modifyQueryUsing(fn (Builder $query) => $query->with(['producto', 'comprobante', 'user']))
+            ->modifyQueryUsing(fn (Builder $query) => $query->with(['producto', 'comprobante', 'compra', 'user']))
             ->columns([
                 TextColumn::make('created_at')->label('Fecha')->dateTime('d/m/Y H:i')->sortable()->visibleFrom('md'),
                 TextColumn::make('resumen')->label('Movimiento')->hiddenFrom('md')->wrap()
@@ -85,6 +86,10 @@ class KardexResource extends Resource
                 TextColumn::make('comprobante.numero')->label('Comprobante')->color('primary')->placeholder('-')
                     ->url(fn (MovimientoStock $record) => $record->comprobante_id
                         ? ComprobanteResource::getUrl('view', ['record' => $record->comprobante_id]) : null)
+                    ->visibleFrom('lg'),
+                TextColumn::make('compra.documento')->label('Compra')->color('primary')->placeholder('-')
+                    ->url(fn (MovimientoStock $record) => $record->compra_id && CompraResource::canViewAny()
+                        ? CompraResource::getUrl('view', ['record' => $record->compra_id]) : null)
                     ->visibleFrom('lg'),
                 TextColumn::make('motivo')->placeholder('-')->wrap()->visibleFrom('lg'),
                 TextColumn::make('user.name')->label('Usuario')->placeholder('Sistema')->visibleFrom('lg'),
