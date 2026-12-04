@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Comprobantes;
 
 use App\Enums\EstadoComprobante;
 use App\Enums\Permiso;
+use App\Filament\Concerns\AutorizaBorrado;
 use App\Filament\Concerns\EtiquetasEnEspanol;
 use App\Filament\Resources\Comprobantes\Pages\CreateComprobante;
 use App\Filament\Resources\Comprobantes\Pages\EditComprobante;
@@ -24,6 +25,7 @@ use UnitEnum;
 
 class ComprobanteResource extends Resource
 {
+    use AutorizaBorrado;
     use EtiquetasEnEspanol;
 
     protected static ?string $model = Comprobante::class;

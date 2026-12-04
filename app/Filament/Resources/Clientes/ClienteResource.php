@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Clientes;
 
 use App\Enums\Permiso;
 use App\Enums\TipoDocumentoIdentidad;
+use App\Filament\Concerns\AutorizaBorrado;
 use App\Filament\Concerns\EtiquetasEnEspanol;
 use App\Filament\Resources\Clientes\Pages\ManageClientes;
 use App\Models\Cliente;
@@ -26,6 +27,7 @@ use UnitEnum;
 
 class ClienteResource extends Resource
 {
+    use AutorizaBorrado;
     use EtiquetasEnEspanol;
 
     protected static ?string $model = Cliente::class;

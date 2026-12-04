@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Bitacoras;
 
 use App\Enums\Permiso;
+use App\Filament\Concerns\AutorizaBorrado;
 use App\Filament\Concerns\EtiquetasEnEspanol;
 use App\Filament\Resources\Bitacoras\Pages\ListBitacora;
 use App\Models\Bitacora;
@@ -24,6 +25,7 @@ use UnitEnum;
 /** Bitácora de auditoría: solo lectura. */
 class BitacoraResource extends Resource
 {
+    use AutorizaBorrado;
     use EtiquetasEnEspanol;
 
     protected static ?string $model = Bitacora::class;

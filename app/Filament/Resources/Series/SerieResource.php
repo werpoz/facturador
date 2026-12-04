@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Series;
 
 use App\Enums\Permiso;
 use App\Enums\TipoComprobante;
+use App\Filament\Concerns\AutorizaBorrado;
 use App\Filament\Concerns\EtiquetasEnEspanol;
 use App\Filament\Resources\Series\Pages\ManageSeries;
 use App\Models\Serie;
@@ -27,6 +28,7 @@ use UnitEnum;
 
 class SerieResource extends Resource
 {
+    use AutorizaBorrado;
     use EtiquetasEnEspanol;
 
     protected static ?string $model = Serie::class;

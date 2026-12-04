@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Compras;
 use App\Enums\EstadoCompra;
 use App\Enums\FormaPagoCompra;
 use App\Enums\Permiso;
+use App\Filament\Concerns\AutorizaBorrado;
 use App\Filament\Concerns\EtiquetasEnEspanol;
 use App\Filament\Resources\Compras\Pages\CreateCompra;
 use App\Filament\Resources\Compras\Pages\ListCompras;
@@ -29,6 +30,7 @@ use UnitEnum;
 
 class CompraResource extends Resource
 {
+    use AutorizaBorrado;
     use EtiquetasEnEspanol;
 
     protected static ?string $model = Compra::class;

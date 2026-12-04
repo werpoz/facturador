@@ -293,7 +293,7 @@ class CompraService
         $credito = ($datos['forma_pago'] ?? null) === FormaPagoCompra::Credito->value;
 
         $validator = Validator::make($datos, [
-            'proveedor_id' => ['required', Rule::exists('proveedores', 'id')->where('empresa_id', $empresa->id)],
+            'proveedor_id' => ['required', 'integer', Rule::exists('proveedores', 'id')->where('empresa_id', $empresa->id)],
             'tipo_documento' => ['required', new Enum(TipoDocumentoCompra::class)],
             'serie' => ['required', 'alpha_num', 'max:4'],
             'numero' => ['required', 'digits_between:1,8'],
@@ -304,7 +304,7 @@ class CompraService
             'referencia_pago' => ['nullable', 'string', 'max:255'],
             'observaciones' => ['nullable', 'string', 'max:500'],
             'items' => ['required', 'array', 'min:1'],
-            'items.*.producto_id' => ['required', Rule::exists('productos', 'id')->where('empresa_id', $empresa->id)],
+            'items.*.producto_id' => ['required', 'integer', Rule::exists('productos', 'id')->where('empresa_id', $empresa->id)],
             'items.*.cantidad' => ['required', 'numeric', 'gt:0', 'max:9999999999'],
             'items.*.costo_unitario' => ['required', 'numeric', 'gte:0', 'max:9999999999'],
             'items.*.tipo_afectacion_igv' => ['required', Rule::in(self::AFECTACIONES)],

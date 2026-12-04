@@ -37,7 +37,7 @@ class Producto extends Model
         // Borrarlo arrastraría su kardex y dejaría comprobantes sin producto: con historial, se desactiva
         static::deleting(function (Producto $p) {
             if ($p->tieneHistorial()) {
-                throw new \LogicException("\"{$p->descripcion}\" tiene ventas o movimientos de stock: no se puede eliminar. Desactívalo.");
+                throw new \LogicException("\"{$p->descripcion}\" tiene ventas, compras o movimientos de stock: no se puede eliminar. Desactívalo.");
             }
 
             // Lo único que puede quedarle es su "stock inicial"; la base no deja borrar un producto con kardex
@@ -60,7 +60,8 @@ class Producto extends Model
     public function tieneHistorial(): bool
     {
         return $this->movimientos()->where('tipo', '!=', TipoMovimientoStock::Inicial)->exists()
-            || ComprobanteItem::query()->where('producto_id', $this->id)->exists();
+            || ComprobanteItem::query()->where('producto_id', $this->id)->exists()
+            || CompraItem::query()->where('producto_id', $this->id)->exists();
     }
 
     public function estaAgotado(): bool

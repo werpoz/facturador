@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Ventas;
 
 use App\Enums\EstadoVenta;
 use App\Enums\Permiso;
+use App\Filament\Concerns\AutorizaBorrado;
 use App\Filament\Concerns\EtiquetasEnEspanol;
 use App\Filament\Resources\Comprobantes\ComprobanteResource;
 use App\Filament\Resources\Ventas\Pages\ListVentas;
@@ -35,6 +36,7 @@ use UnitEnum;
  */
 class VentaResource extends Resource
 {
+    use AutorizaBorrado;
     use EtiquetasEnEspanol;
 
     protected static ?string $model = Venta::class;

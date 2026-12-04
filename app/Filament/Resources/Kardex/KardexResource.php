@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Kardex;
 
 use App\Enums\Permiso;
 use App\Enums\TipoMovimientoStock;
+use App\Filament\Concerns\AutorizaBorrado;
 use App\Filament\Concerns\EtiquetasEnEspanol;
 use App\Filament\Resources\Compras\CompraResource;
 use App\Filament\Resources\Comprobantes\ComprobanteResource;
@@ -25,6 +26,7 @@ use UnitEnum;
 /** Kardex: historial de entradas y salidas de mercadería. Solo lectura. */
 class KardexResource extends Resource
 {
+    use AutorizaBorrado;
     use EtiquetasEnEspanol;
 
     protected static ?string $model = MovimientoStock::class;

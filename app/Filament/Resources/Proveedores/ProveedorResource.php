@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Proveedores;
 
 use App\Enums\Permiso;
 use App\Enums\TipoDocumentoIdentidad;
+use App\Filament\Concerns\AutorizaBorrado;
 use App\Filament\Concerns\EtiquetasEnEspanol;
 use App\Filament\Resources\Proveedores\Pages\ManageProveedores;
 use App\Models\Proveedor;
@@ -25,6 +26,7 @@ use UnitEnum;
 
 class ProveedorResource extends Resource
 {
+    use AutorizaBorrado;
     use EtiquetasEnEspanol;
 
     protected static ?string $model = Proveedor::class;

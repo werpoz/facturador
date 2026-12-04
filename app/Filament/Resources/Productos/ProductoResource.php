@@ -6,6 +6,7 @@ use App\Enums\Permiso;
 use App\Enums\TipoAfectacionIgv;
 use App\Enums\TipoMovimientoStock;
 use App\Enums\UnidadMedida;
+use App\Filament\Concerns\AutorizaBorrado;
 use App\Filament\Concerns\EtiquetasEnEspanol;
 use App\Filament\Resources\Kardex\KardexResource;
 use App\Filament\Resources\Productos\Pages\ManageProductos;
@@ -36,6 +37,7 @@ use UnitEnum;
 
 class ProductoResource extends Resource
 {
+    use AutorizaBorrado;
     use EtiquetasEnEspanol;
 
     protected static ?string $model = Producto::class;

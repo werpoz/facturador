@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Usuarios;
 
 use App\Enums\Permiso;
 use App\Enums\RolEmpresa;
+use App\Filament\Concerns\AutorizaBorrado;
 use App\Filament\Concerns\EtiquetasEnEspanol;
 use App\Filament\Resources\Usuarios\Pages\ManageUsuarios;
 use App\Models\Membresia;
@@ -26,6 +27,7 @@ use UnitEnum;
 /** Usuarios de la empresa y su rol. Solo para administradores. */
 class UsuarioResource extends Resource
 {
+    use AutorizaBorrado;
     use EtiquetasEnEspanol;
 
     protected static ?string $model = Membresia::class;
