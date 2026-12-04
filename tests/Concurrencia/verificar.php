@@ -68,6 +68,21 @@ switch ($argv[1] ?? '') {
         $esperar('venta anulada', 'anulada', DB::table('ventas')->where('comprobante_principal_id', $n)->value('estado'));
         break;
 
+    case 'preparar-compras': // parte de 0 unidades y sin kardex en los dos productos que se compran
+        $ids = DB::table('productos')->where('controla_stock', true)->orderBy('id')->limit(2)->pluck('id');
+        DB::table('productos')->whereIn('id', $ids)->update(['stock' => 0]);
+        DB::table('movimientos_stock')->whereIn('producto_id', $ids)->delete();
+        exit(0);
+
+    case 'compras': // compras simultáneas de los mismos productos
+        $ids = DB::table('productos')->where('controla_stock', true)->orderBy('id')->limit(2)->pluck('id');
+        $esperar('compras registradas', $n, DB::table('compras')->count());
+        foreach ($ids as $id) {
+            $esperar("stock del producto {$id}", $n.'.0000', DB::table('productos')->where('id', $id)->value('stock'));
+            $esperar("suma del kardex del producto {$id}", $n, (float) DB::table('movimientos_stock')->where('producto_id', $id)->sum('cantidad'));
+        }
+        break;
+
     default:
         fwrite(STDERR, "Escenario desconocido.\n");
         exit(2);

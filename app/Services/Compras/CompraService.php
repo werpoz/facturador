@@ -18,6 +18,7 @@ use App\Services\Inventario\StockService;
 use App\Support\Permisos;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -48,12 +49,15 @@ class CompraService
 
         $datos = $this->validar($empresa, $datos);
 
-        return DB::transaction(function () use ($empresa, $datos) {
+        $guardar = function () use ($empresa, $datos) {
             if ($this->documentoYaRegistrado($empresa, $datos)) {
                 throw ValidationException::withMessages(['numero' => 'Este documento del proveedor ya está registrado.']);
             }
 
-            $productos = Producto::query()->whereIn('id', array_column($datos['items'], 'producto_id'))->get()->keyBy('id');
+            // Bloquear los productos primero y en orden: si no, la llave foránea de los ítems toma un bloqueo
+            // compartido y dos compras simultáneas se traban entre sí al sumar el stock (MySQL)
+            $productos = Producto::query()->whereIn('id', array_column($datos['items'], 'producto_id'))
+                ->orderBy('id')->lockForUpdate()->get()->keyBy('id');
 
             $items = array_map(function (array $item) use ($productos) {
                 $calculo = $this->calculadora->calcularItem($item['cantidad'], $item['costo_unitario'], $item['tipo_afectacion_igv']);
@@ -75,6 +79,8 @@ class CompraService
 
             $totales = $this->calculadora->calcularTotales($items);
             $contado = $datos['forma_pago'] === FormaPagoCompra::Contado->value;
+            $gratis = BigDecimal::of($totales['total'])->isZero(); // bonificación: no genera deuda ni pago
+            $sinDeuda = $contado || $gratis;
 
             $compra = $empresa->compras()->create([
                 'proveedor_id' => $datos['proveedor_id'],
@@ -90,8 +96,8 @@ class CompraService
                 'igv' => $totales['igv'],
                 'total' => $totales['total'],
                 'pagado' => $contado ? $totales['total'] : '0',
-                'saldo' => $contado ? '0' : $totales['total'],
-                'estado' => $contado ? EstadoCompra::Pagada : EstadoCompra::Pendiente,
+                'saldo' => $sinDeuda ? '0' : $totales['total'],
+                'estado' => $sinDeuda ? EstadoCompra::Pagada : EstadoCompra::Pendiente,
                 'observaciones' => $datos['observaciones'] ?? null,
                 'user_id' => auth()->id(),
             ]);
@@ -101,7 +107,7 @@ class CompraService
                 $compra->items()->create($item);
             }
 
-            if ($contado) {
+            if ($contado && ! $gratis) {
                 $compra->pagos()->create([
                     'empresa_id' => $empresa->id,
                     'fecha' => $datos['fecha_emision'],
@@ -117,7 +123,13 @@ class CompraService
             Bitacora::registrar('registró', 'Registró '.$compra->etiquetaBitacora().' por S/ '.$compra->total, $compra);
 
             return $compra->load('items');
-        }, attempts: 3);
+        };
+
+        try {
+            return DB::transaction($guardar, attempts: 3);
+        } catch (UniqueConstraintViolationException) { // otra persona registró el mismo documento a la vez
+            throw ValidationException::withMessages(['numero' => 'Este documento del proveedor ya está registrado.']);
+        }
     }
 
     /**
@@ -132,6 +144,8 @@ class CompraService
         if (($datos['medio'] ?? null) instanceof \BackedEnum) {
             $datos['medio'] = $datos['medio']->value;
         }
+
+        $datos['monto'] = self::comoTexto($datos['monto'] ?? null);
 
         $validator = Validator::make($datos, [
             'fecha' => ['required', 'date', 'after_or_equal:'.$compra->fecha_emision->toDateString(), 'before_or_equal:today'],
@@ -215,7 +229,7 @@ class CompraService
                 ->pluck('neto', 'producto_id');
 
             foreach ($netos as $productoId => $neto) {
-                $neto = BigDecimal::of($neto);
+                $neto = BigDecimal::of((string) $neto)->toScale(4, RoundingMode::HalfUp); // SQLite suma en float
                 if ($neto->isPositive()) {
                     $this->stock->mover((int) $productoId, $neto->negated(), TipoMovimientoStock::AnulacionCompra,
                         motivo: "Se anuló la compra {$compra->documento}", exigirDisponible: true, compra: $compra);
@@ -236,6 +250,15 @@ class CompraService
 
             return $compra;
         }, attempts: 3);
+    }
+
+    /**
+     * Los campos numéricos del panel llegan como float y BigDecimal los recortaría (33.3 → 33):
+     * se convierten a texto antes de calcular.
+     */
+    private static function comoTexto(mixed $valor): mixed
+    {
+        return is_float($valor) ? (string) $valor : $valor;
     }
 
     /** @param Collection<int, Producto> $productos */
@@ -286,6 +309,9 @@ class CompraService
         $datos['items'] = array_map(function ($item) {
             $afectacion = $item['tipo_afectacion_igv'] ?? null;
             $item['tipo_afectacion_igv'] = $afectacion instanceof TipoAfectacionIgv ? $afectacion->value : (string) $afectacion;
+            foreach (['cantidad', 'costo_unitario'] as $campo) {
+                $item[$campo] = self::comoTexto($item[$campo] ?? null);
+            }
 
             return $item;
         }, array_values($datos['items'] ?? []));
@@ -305,7 +331,7 @@ class CompraService
             'observaciones' => ['nullable', 'string', 'max:500'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.producto_id' => ['required', 'integer', Rule::exists('productos', 'id')->where('empresa_id', $empresa->id)],
-            'items.*.cantidad' => ['required', 'numeric', 'gt:0', 'max:9999999999'],
+            'items.*.cantidad' => ['required', 'numeric', 'min:0.0001', 'max:9999999999'],
             'items.*.costo_unitario' => ['required', 'numeric', 'gte:0', 'max:9999999999'],
             'items.*.tipo_afectacion_igv' => ['required', Rule::in(self::AFECTACIONES)],
         ], [

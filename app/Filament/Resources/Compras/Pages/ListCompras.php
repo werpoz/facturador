@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Compras\Pages;
 use App\Enums\EstadoCompra;
 use App\Filament\Resources\Compras\CompraResource;
 use Brick\Math\BigDecimal;
+use Brick\Math\RoundingMode;
 use Filament\Actions\CreateAction;
 use Filament\Facades\Filament;
 use Filament\Resources\Pages\ListRecords;
@@ -25,8 +26,8 @@ class ListCompras extends ListRecords
     /** Cuentas por pagar de un vistazo: cuánto se debe y cuánto ya venció */
     public function getSubheading(): ?string
     {
-        $porPagar = $this->conSaldo()->sum('saldo');
-        $vencido = $this->conSaldo()->whereDate('fecha_vencimiento', '<', today())->sum('saldo');
+        $porPagar = (string) $this->conSaldo()->sum('saldo'); // texto: BigDecimal recorta los float
+        $vencido = (string) $this->conSaldo()->whereDate('fecha_vencimiento', '<', today())->sum('saldo');
 
         $texto = 'Por pagar a proveedores: S/ '.$this->monto($porPagar);
 
@@ -56,6 +57,6 @@ class ListCompras extends ListRecords
 
     private function monto(mixed $valor): string
     {
-        return number_format((float) (string) BigDecimal::of($valor ?: 0)->toScale(2), 2, '.', ',');
+        return number_format((float) (string) BigDecimal::of($valor ?: '0')->toScale(2, RoundingMode::HalfUp), 2, '.', ',');
     }
 }

@@ -66,6 +66,13 @@ en_paralelo tests/Concurrencia/doble_emision.php nota "$ID"
 sin_errores
 verificar notas "$ID"
 
+echo "5. $PROCESOS procesos registran 10 compras cada uno de los mismos productos"
+reiniciar
+php tests/Concurrencia/verificar.php preparar-compras
+en_paralelo tests/Concurrencia/comprar_en_paralelo.php 10
+sin_errores
+verificar compras $((PROCESOS * 10))
+
 echo
 if [ "$FALLAS" -eq 0 ]; then echo "Concurrencia: todo correcto."; else echo "Concurrencia: $FALLAS verificación(es) fallaron."; fi
 exit "$FALLAS"

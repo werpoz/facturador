@@ -2,6 +2,7 @@
 
 namespace App\Services\Facturacion\Gior;
 
+use Illuminate\Support\Arr;
 use RuntimeException;
 
 /** Error al hablar con Gior. El mensaje ya viene listo para mostrarlo al usuario. */
@@ -11,7 +12,7 @@ class GiorException extends RuntimeException
     public static function desdeRespuesta(int $status, mixed $json, string $cuerpo): self
     {
         if (is_array($json) && (isset($json['title']) || isset($json['errors']))) {
-            $detalle = implode(' ', array_filter((array) ($json['errors'] ?? [])));
+            $detalle = implode(' ', array_filter(Arr::flatten((array) ($json['errors'] ?? [])), 'is_scalar'));
 
             return new self(trim(($json['title'] ?? 'Error de Gior').' '.$detalle)." (HTTP {$status})");
         }
