@@ -3,8 +3,8 @@
 namespace Tests;
 
 use App\Models\Empresa;
-use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use App\Services\Facturacion\Gior\GiorCliente;
+use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 
 abstract class TestCase extends BaseTestCase
 {

@@ -4,13 +4,13 @@ namespace App\Filament\Resources\Compras\Pages;
 
 use App\Enums\EstadoCompra;
 use App\Enums\FormaPagoCompra;
+use App\Enums\MedioPago;
 use App\Enums\Permiso;
 use App\Filament\Resources\Compras\CompraResource;
 use App\Models\Compra;
 use App\Services\Compras\CompraService;
 use App\Support\Permisos;
 use Filament\Actions\Action;
-use App\Enums\MedioPago;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;

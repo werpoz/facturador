@@ -7,6 +7,7 @@ use App\Enums\TipoMovimientoStock;
 use App\Filament\Resources\Compras\CompraResource;
 use App\Filament\Resources\Compras\Pages\CreateCompra;
 use App\Filament\Resources\Compras\Pages\ViewCompra;
+use App\Filament\Resources\Kardex\Pages\ListKardex;
 use App\Models\Compra;
 use App\Models\Empresa;
 use App\Models\MovimientoStock;
@@ -286,7 +287,7 @@ class ComprasTest extends TestCase
         $this->entrarComo('vendedor@demo.pe');
 
         $this->get('/admin/'.$this->empresa->ruc.'/compras')->assertForbidden();
-        Livewire::test(\App\Filament\Resources\Kardex\Pages\ListKardex::class)->assertTableColumnHidden('compra.documento');
+        Livewire::test(ListKardex::class)->assertTableColumnHidden('compra.documento');
     }
 
     private function assertRechaza(string $campo, callable $accion): void

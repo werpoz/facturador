@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\EstadoCompra;
+use App\Filament\Resources\Compras\CompraResource;
 use App\Filament\Resources\Compras\Pages\ListCompras;
 use App\Filament\Resources\Compras\Pages\ViewCompra;
 use App\Models\Compra;
@@ -146,7 +147,7 @@ class CuentasPorPagarTest extends TestCase
             ->assertHasNoActionErrors();
 
         $this->assertSame('68.00', (string) $compra->fresh()->saldo);
-        $this->get(\App\Filament\Resources\Compras\CompraResource::getUrl('view', ['record' => $compra]))
+        $this->get(CompraResource::getUrl('view', ['record' => $compra]))
             ->assertOk()->assertSee('Yape');
     }
 
