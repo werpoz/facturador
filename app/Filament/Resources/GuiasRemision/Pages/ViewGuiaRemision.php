@@ -18,6 +18,12 @@ class ViewGuiaRemision extends ViewRecord
     protected function getHeaderActions(): array
     {
         return [
+            Action::make('imprimir')
+                ->label('Imprimir')
+                ->icon('heroicon-o-printer')
+                ->color('gray')
+                ->url(fn (GuiaRemision $record) => route('guias.imprimir', $record))
+                ->openUrlInNewTab(),
             Action::make('reintentar')
                 ->label('Reintentar envío')
                 ->icon('heroicon-o-arrow-path')

@@ -344,4 +344,17 @@ class GuiaRemisionTest extends TestCase
         $this->get(GuiaRemisionResource::getUrl('create', ['comprobante' => $c->id, 'tenant' => $this->empresa]))
             ->assertOk()->assertSee($cliente->razon_social)->assertSee($p->descripcion);
     }
+
+    public function test_la_impresion_marca_como_prueba_la_guia_simulada_y_nadie_ajeno_la_ve(): void
+    {
+        Queue::fake();
+        $g = $this->guias->emitir($this->borrador());
+        $this->guias->procesar($g);
+
+        $this->get(route('guias.imprimir', $g))->assertOk()
+            ->assertSee('T001-00000001')->assertSee('F1D800')->assertSee('DOCUMENTO DE PRUEBA');
+
+        $otra = User::factory()->create();
+        $this->actingAs($otra)->get(route('guias.imprimir', $g))->assertForbidden();
+    }
 }
