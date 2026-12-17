@@ -95,15 +95,7 @@ class ComprobantesTable
                         ->url(fn (Comprobante $r) => route('comprobantes.imprimir', $r))
                         ->openUrlInNewTab()
                         ->visible(fn (Comprobante $r) => $r->correlativo !== null),
-                    Action::make('pdf')->label('PDF (PSE)')->icon(Heroicon::OutlinedDocumentArrowDown)
-                        ->url(fn (Comprobante $r) => $r->enlace_pdf)->openUrlInNewTab()
-                        ->visible(fn (Comprobante $r) => filled($r->enlace_pdf)),
-                    Action::make('xml')->label('XML')->icon(Heroicon::OutlinedCodeBracket)
-                        ->url(fn (Comprobante $r) => $r->enlace_xml)->openUrlInNewTab()
-                        ->visible(fn (Comprobante $r) => filled($r->enlace_xml)),
-                    Action::make('cdr')->label('CDR')->icon(Heroicon::OutlinedShieldCheck)
-                        ->url(fn (Comprobante $r) => $r->enlace_cdr)->openUrlInNewTab()
-                        ->visible(fn (Comprobante $r) => filled($r->enlace_cdr)),
+                    ...self::accionesArchivos(),
                     Action::make('nota_credito')
                         ->label('Nota')
                         ->icon(Heroicon::OutlinedReceiptRefund)
@@ -113,6 +105,22 @@ class ComprobantesTable
                             && in_array($r->estado, [EstadoComprobante::Aceptado, EstadoComprobante::Observado], true)),
                 ]),
             ]);
+    }
+
+    /** Archivos que devuelve el PSE; solo aparecen los que existen. Se usan en el listado y en el detalle. */
+    public static function accionesArchivos(): array
+    {
+        return [
+            Action::make('pdf')->label('PDF (PSE)')->icon(Heroicon::OutlinedDocumentArrowDown)
+                ->url(fn (Comprobante $r) => $r->enlace_pdf)->openUrlInNewTab()
+                ->visible(fn (Comprobante $r) => filled($r->enlace_pdf)),
+            Action::make('xml')->label('XML')->icon(Heroicon::OutlinedCodeBracket)
+                ->url(fn (Comprobante $r) => $r->enlace_xml)->openUrlInNewTab()
+                ->visible(fn (Comprobante $r) => filled($r->enlace_xml)),
+            Action::make('cdr')->label('CDR')->icon(Heroicon::OutlinedShieldCheck)
+                ->url(fn (Comprobante $r) => $r->enlace_cdr)->openUrlInNewTab()
+                ->visible(fn (Comprobante $r) => filled($r->enlace_cdr)),
+        ];
     }
 
     /**
@@ -170,13 +178,17 @@ class ComprobantesTable
     {
         return Action::make('emitir')
             ->label(fn (Comprobante $r) => $r->estado === EstadoComprobante::Error ? 'Reintentar' : 'Emitir')
-            ->icon(Heroicon::OutlinedPaperAirplane)
-            ->color('success')
+            ->icon(fn (Comprobante $r) => $r->estado === EstadoComprobante::Error ? Heroicon::OutlinedArrowPath : Heroicon::OutlinedPaperAirplane)
+            ->color(fn (Comprobante $r) => $r->estado === EstadoComprobante::Error ? 'warning' : 'success')
             ->button()
             ->size('sm')
             ->requiresConfirmation()
-            ->modalHeading(fn (Comprobante $r) => "¿Emitir {$r->tipo_comprobante->getLabel()}?")
-            ->modalDescription('Se asignará el número correlativo y se enviará a SUNAT a través del PSE. Esta acción no se puede deshacer.')
+            ->modalHeading(fn (Comprobante $r) => $r->estado === EstadoComprobante::Error
+                ? "¿Reintentar el envío de {$r->numero}?"
+                : "¿Emitir {$r->tipo_comprobante->getLabel()}?")
+            ->modalDescription(fn (Comprobante $r) => $r->estado === EstadoComprobante::Error
+                ? 'Conserva su número y vuelve a enviarlo a SUNAT; los intentos automáticos empiezan de nuevo.'
+                : 'Se asignará el número correlativo y se enviará a SUNAT a través del PSE. Esta acción no se puede deshacer.')
             ->visible(fn (Comprobante $r) => $r->estado->puedeEnviarse() && ComprobanteResource::puedeTrabajar($r))
             ->action(function (Comprobante $record) {
                 try {

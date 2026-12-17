@@ -27,7 +27,7 @@ class Comprobante extends Model
     protected array $bitacoraIgnorar = [
         'venta_id', 'op_gravadas', 'op_exoneradas', 'op_inafectas', 'op_gratuitas', 'igv_gratuitas', 'igv',
         'sunat_codigo', 'sunat_mensaje', 'hash', 'enlace_pdf', 'enlace_xml', 'enlace_cdr',
-        'intentos_envio', 'enviado_at', 'alertado_at', 'simulado', 'serie_id', 'emitido_at',
+        'intentos_envio', 'enviado_at', 'alertado_at', 'revision_at', 'simulado', 'serie_id', 'emitido_at',
         'cliente_tipo_documento', 'cliente_numero_documento', 'cliente_razon_social', 'cliente_direccion',
     ];
 
@@ -37,7 +37,7 @@ class Comprobante extends Model
      */
     private const CAMPOS_DE_ENVIO = [
         'estado', 'simulado', 'sunat_codigo', 'sunat_mensaje', 'hash',
-        'enlace_pdf', 'enlace_xml', 'enlace_cdr', 'intentos_envio', 'enviado_at', 'alertado_at',
+        'enlace_pdf', 'enlace_xml', 'enlace_cdr', 'intentos_envio', 'enviado_at', 'alertado_at', 'revision_at',
         'venta_id', 'updated_at',
     ];
 
@@ -120,7 +120,7 @@ class Comprobante extends Model
         'op_gravadas', 'op_exoneradas', 'op_inafectas', 'op_gratuitas', 'igv_gratuitas', 'igv', 'total',
         'estado', 'sunat_codigo', 'sunat_mensaje', 'hash',
         'enlace_pdf', 'enlace_xml', 'enlace_cdr', 'intentos_envio', 'enviado_at',
-        'observaciones', 'user_id', 'simulado', 'alertado_at', 'emitido_at',
+        'observaciones', 'user_id', 'simulado', 'alertado_at', 'revision_at', 'emitido_at',
         'cliente_tipo_documento', 'cliente_numero_documento', 'cliente_razon_social', 'cliente_direccion',
     ];
 
@@ -136,6 +136,7 @@ class Comprobante extends Model
             'emitido_at' => 'datetime',
             'cliente_tipo_documento' => TipoDocumentoIdentidad::class,
             'alertado_at' => 'datetime',
+            'revision_at' => 'datetime',
             'simulado' => 'boolean',
             'op_gravadas' => 'decimal:2',
             'op_exoneradas' => 'decimal:2',
@@ -242,6 +243,12 @@ class Comprobante extends Model
     public function diasParaVencer(): int
     {
         return (int) today()->diffInDays($this->fechaLimiteEnvio(), false);
+    }
+
+    /** Se dejó de reintentar solo: necesita que una persona lo revise y pulse "Reintentar". */
+    public function requiereRevision(): bool
+    {
+        return $this->revision_at !== null && $this->estado === EstadoComprobante::Error;
     }
 
     public function estaPorAtender(): bool

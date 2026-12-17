@@ -25,6 +25,9 @@ use Illuminate\Validation\ValidationException;
 
 class EmisionService
 {
+    /** Intentos automáticos de envío antes de pedir que una persona lo revise (6 por tanda de la cola × 2). */
+    public const MAX_INTENTOS = 12;
+
     public function __construct(private CalculadoraTotales $calculadora) {}
 
     /** Recalcula en el servidor los montos de cada ítem y del comprobante (nunca confiar en el navegador). */
@@ -84,6 +87,11 @@ class EmisionService
 
             $primeraVez = $c->correlativo === null;
 
+            // Un "Reintentar" manual da otra tanda completa de intentos
+            if (! $primeraVez) {
+                $c->forceFill(['intentos_envio' => 0, 'revision_at' => null]);
+            }
+
             if ($primeraVez) {
                 $this->recalcular($c); // en un reintento ya está congelado: no se recalcula
             }
@@ -133,6 +141,15 @@ class EmisionService
 
         // Un comprobante numerado con el simulador jamás se envía a un PSE real, y al revés
         if ($comprobante->simulado !== $comprobante->empresa->usaSimulador()) {
+            $this->pedirRevision($comprobante, $comprobante->simulado
+                ? 'Se numeró con el simulador y la empresa ya usa un proveedor real. Emite un comprobante nuevo.'
+                : 'Se numeró con un proveedor real y la empresa está en modo simulador. Vuelve a configurar el proveedor y pulsa Reintentar.');
+
+            return null;
+        }
+
+        // Ya agotó los intentos automáticos: no se insiste hasta que una persona lo revise
+        if ($comprobante->revision_at !== null) {
             return null;
         }
 
@@ -155,6 +172,10 @@ class EmisionService
                     'sunat_mensaje' => mb_substr('Error de comunicación: '.$e->getMessage(), 0, 1000),
                 ]);
             });
+
+            if ($comprobante->refresh()->intentos_envio >= self::MAX_INTENTOS) {
+                $this->pedirRevision($comprobante, "Falló {$comprobante->intentos_envio} veces: ".mb_substr($e->getMessage(), 0, 300));
+            }
 
             throw $e;
         }
@@ -186,7 +207,31 @@ class EmisionService
             ComprobanteAceptado::dispatch($comprobante);
         }
 
+        if ($respuesta->estado === EstadoComprobante::Rechazado) {
+            AvisoComprobante::enviar(
+                $comprobante->refresh(),
+                "{$comprobante->numero}: SUNAT lo rechazó",
+                ($respuesta->mensaje ?: 'Sin detalle.').' Corrígelo con «Corregir y volver a emitir».',
+            );
+        }
+
         return $respuesta;
+    }
+
+    /** Deja de reintentar solo: queda en Error con el motivo a la vista y se avisa una única vez. */
+    private function pedirRevision(Comprobante $comprobante, string $motivo): void
+    {
+        if ($comprobante->revision_at !== null) {
+            return;
+        }
+
+        $comprobante->update([
+            'estado' => EstadoComprobante::Error,
+            'sunat_mensaje' => mb_substr('Requiere revisión: '.$motivo, 0, 1000),
+            'revision_at' => now(),
+        ]);
+
+        AvisoComprobante::enviar($comprobante, "{$comprobante->numero}: requiere revisión", $motivo.' Revísalo y pulsa «Reintentar».');
     }
 
     public function provider(Empresa $empresa): PseProvider

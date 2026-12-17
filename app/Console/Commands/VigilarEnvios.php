@@ -37,8 +37,11 @@ class VigilarEnvios extends Command
             ->where('updated_at', '<=', now()->subMinutes(5)) // deja trabajar a los reintentos normales de la cola
             ->orderBy('id')
             ->each(function (Comprobante $c) use (&$reencolados, &$alertas) {
-                EnviarComprobanteJob::dispatch($c->id);
-                $reencolados++;
+                // Los que agotaron sus intentos esperan a una persona: no se insiste, pero el plazo sí se vigila
+                if ($c->revision_at === null) {
+                    EnviarComprobanteJob::dispatch($c->id);
+                    $reencolados++;
+                }
 
                 if ($this->alertar($c)) {
                     $alertas++;

@@ -33,6 +33,7 @@ class ViewComprobante extends ViewRecord
                 ->color('gray')
                 ->visible(fn (Comprobante $record) => $record->estado === EstadoComprobante::Pendiente)
                 ->action(fn () => $this->redirect(static::getUrl(['record' => $this->record]))),
+            ...ComprobantesTable::accionesArchivos(),
             Action::make('imprimir')
                 ->icon(Heroicon::OutlinedPrinter)
                 ->color('gray')

@@ -260,7 +260,9 @@ class AuditoriaTest extends TestCase
         (new EnviarComprobanteJob($prueba->id))->handle($this->svc);
 
         Http::assertNothingSent();
-        $this->assertSame(EstadoComprobante::Pendiente, $prueba->refresh()->estado);
+        // No se queda colgado en silencio: pasa a "requiere revisión" con el motivo a la vista
+        $this->assertTrue($prueba->refresh()->requiereRevision());
+        $this->assertStringContainsString('simulador', $prueba->sunat_mensaje);
 
         // Y sigue contando como dato de prueba: bloquea la emisión real hasta borrarlo
         $this->assertTrue($this->svc->tieneDatosDePrueba($this->empresa));
