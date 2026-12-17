@@ -40,6 +40,7 @@ class ViewComprobante extends ViewRecord
                 ->url(fn (Comprobante $record) => route('comprobantes.imprimir', $record))
                 ->openUrlInNewTab()
                 ->visible(fn (Comprobante $record) => $record->correlativo !== null),
+            ComprobantesTable::accionGuia(),
             ComprobantesTable::accionBaja(),
             Action::make('nota_credito')
                 ->label('Nota de crédito')

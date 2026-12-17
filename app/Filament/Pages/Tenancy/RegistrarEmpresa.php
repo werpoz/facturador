@@ -45,6 +45,7 @@ class RegistrarEmpresa extends RegisterTenant
                 [TipoComprobante::NotaCredito, 'BC01'],
                 [TipoComprobante::NotaDebito, 'FD01'],
                 [TipoComprobante::NotaDebito, 'BD01'],
+                [TipoComprobante::Guia, 'T001'],
             ] as [$tipo, $serie]) {
                 if (str_starts_with($serie, 'F') && ! $empresa->permiteFacturas()) {
                     continue; // Nuevo RUS: solo boletas

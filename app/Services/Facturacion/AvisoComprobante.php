@@ -4,6 +4,7 @@ namespace App\Services\Facturacion;
 
 use App\Enums\RolEmpresa;
 use App\Filament\Resources\Comprobantes\ComprobanteResource;
+use App\Filament\Resources\GuiasRemision\GuiaRemisionResource;
 use App\Models\Comprobante;
 use App\Models\GuiaRemision;
 use App\Models\User;
@@ -43,7 +44,7 @@ class AvisoComprobante
         self::destinatarios($c)->each->notifyNow($aviso);
     }
 
-    /** Aviso sobre una guía de remisión (el enlace a su pantalla se agrega cuando existe el recurso). */
+    /** Aviso sobre una guía de remisión . */
     public static function enviarGuia(GuiaRemision $g, string $titulo, string $cuerpo, string $color = 'danger'): void
     {
         $aviso = Notification::make()
@@ -51,6 +52,10 @@ class AvisoComprobante
             ->body($cuerpo)
             ->icon($color === 'success' ? 'heroicon-o-check-circle' : 'heroicon-o-exclamation-triangle')
             ->color($color)
+            ->actions([
+                Action::make('ver')->label('Ver guía')->button()
+                    ->url(GuiaRemisionResource::getUrl('view', ['record' => $g, 'tenant' => $g->empresa], panel: 'admin')),
+            ])
             ->toDatabase();
 
         self::destinatarios($g)->each->notifyNow($aviso);

@@ -241,7 +241,7 @@ class VentasTest extends TestCase
             ->assertHasNoFormErrors();
 
         $puesto = Empresa::where('ruc', '10456789123')->firstOrFail();
-        $this->assertEqualsCanonicalizing(['B001', 'BC01', 'BD01'], $puesto->series()->pluck('serie')->all());
+        $this->assertEqualsCanonicalizing(['B001', 'BC01', 'BD01', 'T001'], $puesto->series()->pluck('serie')->all());
 
         // El formulario no muestra "Factura" y los accesos rápidos no muestran "F"
         Filament::setTenant($puesto);

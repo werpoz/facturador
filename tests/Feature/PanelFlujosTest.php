@@ -83,7 +83,7 @@ class PanelFlujosTest extends TestCase
 
         $empresa = Empresa::where('ruc', '20601234567')->firstOrFail();
         $this->assertTrue($nuevo->canAccessTenant($empresa));
-        $this->assertEqualsCanonicalizing(['F001', 'B001', 'FC01', 'BC01', 'FD01', 'BD01'], $empresa->series()->pluck('serie')->all());
+        $this->assertEqualsCanonicalizing(['F001', 'B001', 'FC01', 'BC01', 'FD01', 'BD01', 'T001'], $empresa->series()->pluck('serie')->all());
         $this->assertSame(1, $empresa->clientes()->count());
     }
 

@@ -6,19 +6,26 @@ use App\Enums\EstadoComprobante;
 use App\Enums\ModalidadTraslado;
 use App\Enums\MotivoTraslado;
 use App\Enums\TipoComprobante;
+use App\Filament\Resources\GuiasRemision\GuiaRemisionResource;
+use App\Filament\Resources\GuiasRemision\Pages\CreateGuiaRemision;
+use App\Filament\Resources\GuiasRemision\Pages\ListGuiasRemision;
+use App\Filament\Resources\GuiasRemision\Pages\ViewGuiaRemision;
 use App\Jobs\EnviarGuiaJob;
 use App\Models\Empresa;
 use App\Models\GuiaRemision;
 use App\Models\User;
+use App\Services\Facturacion\EmisionService;
 use App\Services\Facturacion\Gior\GiorDocumento;
 use App\Services\Facturacion\GuiaService;
 use Database\Seeders\DatabaseSeeder;
+use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Validation\ValidationException;
+use Livewire\Livewire;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -253,5 +260,88 @@ class GuiaRemisionTest extends TestCase
         $this->assertNull($g->refresh()->revision_at);
         $this->assertSame(EstadoComprobante::Pendiente, $g->estado);
         $this->assertSame(1, $g->correlativo, 'Reintentar conserva el mismo número');
+    }
+
+    public function test_la_pantalla_lista_y_muestra_la_guia(): void
+    {
+        Queue::fake();
+        Filament::setTenant($this->empresa);
+        $g = $this->guias->emitir($this->borrador());
+
+        Livewire::test(ListGuiasRemision::class)->assertCanSeeTableRecords([$g])->assertSee('T001-00000001');
+        Livewire::test(ViewGuiaRemision::class, ['record' => $g->getRouteKey()])
+            ->assertSee('CLIENTE SAC')->assertSee('F1D800')->assertSee('AV. AREQUIPA 456');
+    }
+
+    public function test_emitir_desde_el_formulario_crea_la_guia_y_la_envia(): void
+    {
+        Queue::fake();
+        Filament::setTenant($this->empresa);
+
+        Livewire::test(CreateGuiaRemision::class)
+            ->fillForm(['modalidad' => '02'])
+            ->fillForm([
+                'serie_id' => $this->empresa->series()->where('serie', 'T001')->value('id'),
+                'fecha_emision' => today()->toDateString(), 'fecha_inicio_traslado' => today()->toDateString(),
+                'motivo' => '01', 'modalidad' => '02', 'peso_bruto' => 5,
+                'destinatario_tipo_documento' => '6', 'destinatario_numero_documento' => '20100070970', 'destinatario_razon_social' => 'CLIENTE SAC',
+                'vehiculo_placa' => 'f1d-800', 'conductor_numero_documento' => '12345678', 'conductor_nombres' => 'JUAN', 'conductor_apellidos' => 'PEREZ', 'conductor_licencia' => 'Q1',
+                'partida_ubigeo' => '150101', 'partida_direccion' => 'AV. LIMA 1', 'llegada_ubigeo' => '040101', 'llegada_direccion' => 'AV. AREQUIPA 2',
+                'items' => [['descripcion' => 'MOUSE', 'unidad_medida' => 'NIU', 'cantidad' => 3]],
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $g = GuiaRemision::firstOrFail();
+        $this->assertSame('T001-00000001', $g->numero);
+        $this->assertSame(EstadoComprobante::Pendiente, $g->estado);
+        $this->assertSame('F1D800', $g->vehiculo_placa, 'La placa se guarda sin guion y en mayúsculas');
+        $this->assertCount(1, $g->items);
+        Queue::assertPushed(EnviarGuiaJob::class);
+    }
+
+    public function test_un_formulario_incompleto_no_gasta_numero_ni_deja_guia(): void
+    {
+        Queue::fake();
+        Filament::setTenant($this->empresa);
+
+        Livewire::test(CreateGuiaRemision::class)
+            ->fillForm(['modalidad' => '02'])
+            ->fillForm([
+                'serie_id' => $this->empresa->series()->where('serie', 'T001')->value('id'),
+                'fecha_emision' => today()->toDateString(), 'fecha_inicio_traslado' => today()->toDateString(),
+                'motivo' => '01', 'modalidad' => '02', 'peso_bruto' => 5,
+                'destinatario_tipo_documento' => '6', 'destinatario_numero_documento' => '123', 'destinatario_razon_social' => 'X',
+                'vehiculo_placa' => 'F1D800', 'conductor_numero_documento' => '12345678', 'conductor_nombres' => 'JUAN', 'conductor_apellidos' => 'PEREZ', 'conductor_licencia' => 'Q1',
+                'partida_ubigeo' => '150101', 'partida_direccion' => 'A', 'llegada_ubigeo' => '040101', 'llegada_direccion' => 'B',
+                'items' => [['descripcion' => 'MOUSE', 'unidad_medida' => 'NIU', 'cantidad' => 1]],
+            ])
+            ->call('create')
+            ->assertHasFormErrors(['destinatario_numero_documento']);
+
+        $this->assertSame(0, GuiaRemision::count());
+        $this->assertSame(0, (int) $this->empresa->series()->where('serie', 'T001')->value('correlativo'));
+    }
+
+    public function test_desde_un_comprobante_aceptado_la_guia_arranca_con_su_cliente_y_sus_items(): void
+    {
+        Queue::fake();
+        Filament::setTenant($this->empresa);
+        $cliente = $this->empresa->clientes()->where('numero_documento', '20100070970')->firstOrFail();
+        $c = $this->empresa->comprobantes()->create([
+            'cliente_id' => $cliente->id, 'serie_id' => $this->empresa->series()->where('serie', 'F001')->value('id'),
+            'tipo_comprobante' => TipoComprobante::Factura, 'serie' => 'F001', 'fecha_emision' => today(),
+            'estado' => EstadoComprobante::Borrador, 'user_id' => auth()->id(),
+        ]);
+        $p = $this->empresa->productos()->where('codigo', 'P002')->firstOrFail();
+        $c->items()->create([
+            'producto_id' => $p->id, 'codigo' => $p->codigo, 'descripcion' => $p->descripcion, 'unidad_medida' => $p->unidad_medida, 'cantidad' => 4,
+            'precio_unitario' => $p->precioConIgv(), 'tipo_afectacion_igv' => $p->tipo_afectacion_igv,
+            'valor_unitario' => 0, 'valor_venta' => 0, 'igv' => 0, 'total' => 0,
+        ]);
+        $c = app(EmisionService::class)->emitir($c)->refresh();
+
+        $this->get(GuiaRemisionResource::getUrl('create', ['comprobante' => $c->id, 'tenant' => $this->empresa]))
+            ->assertOk()->assertSee($cliente->razon_social)->assertSee($p->descripcion);
     }
 }

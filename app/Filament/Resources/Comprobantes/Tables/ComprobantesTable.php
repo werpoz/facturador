@@ -6,6 +6,7 @@ use App\Enums\EstadoComprobante;
 use App\Enums\Permiso;
 use App\Enums\TipoComprobante;
 use App\Filament\Resources\Comprobantes\ComprobanteResource;
+use App\Filament\Resources\GuiasRemision\GuiaRemisionResource;
 use App\Models\Comprobante;
 use App\Services\Facturacion\BajaService;
 use App\Services\Facturacion\EmisionService;
@@ -98,6 +99,7 @@ class ComprobantesTable
                         ->openUrlInNewTab()
                         ->visible(fn (Comprobante $r) => $r->correlativo !== null),
                     ...self::accionesArchivos(),
+                    self::accionGuia(),
                     self::accionBaja(),
                     Action::make('nota_credito')
                         ->label('Nota')
@@ -158,6 +160,18 @@ class ComprobantesTable
             ->modalContent(fn (Comprobante $r) => view('filament.comprobantes.vista-previa', ['url' => route('comprobantes.imprimir', $r)]))
             ->modalSubmitAction(false)
             ->modalCancelActionLabel('Cerrar');
+    }
+
+    /** Abre la guía de remisión con los datos del comprobante ya cargados (cliente e ítems). */
+    public static function accionGuia(): Action
+    {
+        return Action::make('guia')
+            ->label('Guía de remisión')
+            ->icon(Heroicon::OutlinedTruck)
+            ->url(fn (Comprobante $r) => GuiaRemisionResource::getUrl('create', ['comprobante' => $r->id]))
+            ->visible(fn (Comprobante $r) => Permisos::puede(Permiso::EmitirVentas)
+                && ! $r->tipo_comprobante->esNota()
+                && in_array($r->estado, [EstadoComprobante::Aceptado, EstadoComprobante::Observado], true));
     }
 
     /** Comunicación de baja ante SUNAT: anula una factura (o nota de factura) sin emitir una nota de crédito. */

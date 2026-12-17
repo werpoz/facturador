@@ -16,7 +16,7 @@ Rama: feat/sucursales-y-precio-sin-igv · Entrega: commits por unidad en la rama
 ## Tasks
 - T1 (S5,S9) Datos: migraciones guias_remision + items, TipoComprobante::Guia, enums motivo/modalidad, modelos, series T — route: inline — hecho (commit feat(guias) data+service)
 - T2 (S6,S9) Servicio y proveedor: GuiaService, job, Gior (firmar/enviar/consultar), Fake, vigilante — route: inline — hecho (14 pruebas GuiaRemisionTest)
-- T3 (S2-S4) Pantallas Filament: formulario, listado, detalle, acciones, "Generar guía" desde comprobante — route: inline — pendiente
+- T3 (S2-S4) Pantallas Filament: formulario, listado, detalle, acciones, "Generar guía" desde comprobante — route: inline — hecho (4 pruebas de pantalla)
 - T4 Impresión de la guía — route: inline — pendiente
 - T5 Pruebas + corrida real contra el demo de Sendfact — route: inline — pendiente
 
