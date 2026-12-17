@@ -16,7 +16,7 @@ class Serie extends Model
 
     protected $table = 'series';
 
-    protected $fillable = ['empresa_id', 'tipo_comprobante', 'serie', 'correlativo', 'activo'];
+    protected $fillable = ['empresa_id', 'sucursal_id', 'tipo_comprobante', 'serie', 'correlativo', 'activo'];
 
     protected function casts(): array
     {
@@ -27,9 +27,43 @@ class Serie extends Model
         ];
     }
 
+    protected static function booted(): void
+    {
+        // Toda serie pertenece a una sucursal: sin elegir una, queda en la principal
+        static::creating(function (Serie $serie) {
+            if (! $serie->sucursal_id) {
+                $serie->sucursal_id = Empresa::findOrFail($serie->empresa_id)->sucursalPrincipal()->id;
+            }
+        });
+
+        // Tipo y serie identifican comprobantes ya emitidos: con historial no cambian
+        static::updating(function (Serie $serie) {
+            if (($serie->isDirty('serie') || $serie->isDirty('tipo_comprobante')) && $serie->tieneComprobantes()) {
+                throw new \LogicException("La serie {$serie->getOriginal('serie')} ya tiene comprobantes: no se puede cambiar. Desactívala y crea otra.");
+            }
+        });
+
+        // Una serie usada ya respalda comprobantes: solo se puede borrar si nunca emitió nada
+        static::deleting(function (Serie $serie) {
+            if ($serie->tieneComprobantes()) {
+                throw new \LogicException("La serie {$serie->serie} ya tiene comprobantes: no se puede eliminar. Desactívala.");
+            }
+        });
+    }
+
     public function empresa(): BelongsTo
     {
         return $this->belongsTo(Empresa::class);
+    }
+
+    public function sucursal(): BelongsTo
+    {
+        return $this->belongsTo(Sucursal::class);
+    }
+
+    public function tieneComprobantes(): bool
+    {
+        return Comprobante::query()->where('serie_id', $this->id)->exists();
     }
 
     /**

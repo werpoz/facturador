@@ -12,7 +12,10 @@ class PayloadBuilder
 {
     public function construir(Comprobante $c): array
     {
-        $c->loadMissing(['empresa', 'cliente', 'items', 'referencia']);
+        $c->loadMissing(['empresa', 'cliente', 'items', 'referencia', 'serieRelacion.sucursal']);
+
+        // La dirección del emisor es la de la sucursal de la serie; sin sucursal, la de la empresa
+        $sucursal = $c->serieRelacion?->sucursal;
 
         return [
             'tipo_comprobante' => $c->tipo_comprobante->value,
@@ -27,8 +30,8 @@ class PayloadBuilder
                 'ruc' => $c->empresa->ruc,
                 'razon_social' => $c->empresa->razon_social,
                 'nombre_comercial' => $c->empresa->nombre_comercial,
-                'direccion' => $c->empresa->direccion,
-                'ubigeo' => $c->empresa->ubigeo,
+                'direccion' => $sucursal?->direccion ?: $c->empresa->direccion,
+                'ubigeo' => $sucursal?->ubigeo ?: $c->empresa->ubigeo,
             ],
             'cliente' => [
                 'tipo_documento' => $c->datosCliente()['tipo']->value,

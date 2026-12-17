@@ -2,6 +2,8 @@
     $s = $c->moneda->simbolo();
     $f = fn ($v) => number_format((float) $v, 2);
     $titulo = mb_strtoupper($c->tipo_comprobante->getLabel()).' ELECTRÓNICA';
+    // El local desde el que se emite es el de la serie; sin sucursal con dirección, la fiscal de la empresa
+    $local = $c->serieRelacion?->sucursal?->direccion ? $c->serieRelacion->sucursal : $c->empresa;
 @endphp
 <!doctype html>
 <html lang="es">
@@ -28,10 +30,10 @@
         .ticket th { background: none; color: #111; border-bottom: 1px dashed #111; padding: 3px 2px; }
         .ticket td { padding: 3px 2px; border-bottom: 0; }
         .num { text-align: right; white-space: nowrap; }
-        .pie { display: flex; justify-content: space-between; gap: 16px; margin-top: 16px; }
-        .ticket .pie { flex-direction: column-reverse; align-items: center; }
         .afectacion { font-size: 10px; color: #555; }
         th small { font-weight: normal; }
+        .pie { display: flex; justify-content: space-between; gap: 16px; margin-top: 16px; }
+        .ticket .pie { flex-direction: column-reverse; align-items: center; }
         .totales { width: 260px; }
         .ticket .totales { width: 100%; }
         .totales td { border: 0; padding: 2px 6px; }
@@ -77,8 +79,8 @@
             @endif
             <h1>{{ $c->empresa->nombre_comercial ?: $c->empresa->razon_social }}</h1>
             @if ($c->empresa->nombre_comercial)<div>{{ $c->empresa->razon_social }}</div>@endif
-            <div>{{ $c->empresa->direccion }}</div>
-            <div>{{ collect([$c->empresa->distrito, $c->empresa->provincia, $c->empresa->departamento])->filter()->join(' - ') }}</div>
+            <div>{{ $local->direccion }}</div>
+            <div>{{ collect([$local->distrito, $local->provincia, $local->departamento])->filter()->join(' - ') }}</div>
             @if ($c->empresa->telefono)<div>Tel: {{ $c->empresa->telefono }}</div>@endif
         </div>
         <div class="caja">

@@ -11,6 +11,7 @@ use App\Models\Serie;
 use App\Support\Permisos;
 use BackedEnum;
 use Closure;
+use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\Select;
@@ -35,7 +36,7 @@ class SerieResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = null;
 
-    protected static ?string $navigationLabel = 'Sucursales y series';
+    protected static ?string $navigationLabel = 'Series';
 
     protected static string|UnitEnum|null $navigationGroup = 'Configuración';
 
@@ -65,20 +66,33 @@ class SerieResource extends Resource
 
     public static function form(Schema $schema): Schema
     {
+        // Con comprobantes emitidos, tipo, serie y numeración quedan fijos: cambiarlos rompería lo ya declarado a SUNAT
+        $bloqueada = fn (?Serie $record) => (bool) $record?->tieneComprobantes();
+
         return $schema->columns(2)->components([
+            Select::make('sucursal_id')
+                ->label('Sucursal')
+                ->options(fn () => Filament::getTenant()?->sucursales()->where('activo', true)->orderBy('nombre')->pluck('nombre', 'id')->all() ?? [])
+                ->default(fn () => Filament::getTenant()?->sucursalPrincipal()->id)
+                ->required()
+                ->native(false)
+                ->helperText('La serie decide desde qué sucursal se emite: su dirección sale en el comprobante.')
+                ->columnSpanFull(),
             Select::make('tipo_comprobante')
                 ->label('Tipo de comprobante')
                 ->options(TipoComprobante::class)
                 ->required()
                 ->live()
-                ->disabledOn('edit'),
+                ->disabled($bloqueada),
             TextInput::make('serie')
                 ->required()
                 ->length(4)
                 ->placeholder('F001')
-                ->helperText('4 caracteres. Factura: F001 · Boleta: B001 · Nota de crédito de factura: FC01')
                 ->dehydrateStateUsing(fn (?string $state) => strtoupper((string) $state))
-                ->disabledOn('edit')
+                ->disabled($bloqueada)
+                ->helperText(fn (?Serie $record) => $record?->tieneComprobantes()
+                    ? 'Esta serie ya emitió comprobantes: no se puede cambiar ni eliminar, solo desactivar.'
+                    : '4 caracteres. Factura: F001 · Boleta: B001 · Nota de crédito de factura: FC01')
                 ->rules([
                     fn (Get $get): Closure => function (string $attribute, $value, Closure $fail) use ($get) {
                         $tipo = $get('tipo_comprobante');
@@ -102,7 +116,7 @@ class SerieResource extends Resource
                 ->numeric()
                 ->minValue(0)
                 ->default(0)
-                ->disabledOn('edit'),
+                ->disabled($bloqueada),
             Toggle::make('activo')->default(true)->inline(false),
         ]);
     }
@@ -113,11 +127,13 @@ class SerieResource extends Resource
             ->columns([
                 TextColumn::make('serie')->weight('bold')
                     ->description(fn (Serie $record) => $record->tipo_comprobante->getLabel()),
+                TextColumn::make('sucursal.nombre')->label('Sucursal')->placeholder('—'),
                 TextColumn::make('correlativo')->label('Último número'),
                 IconColumn::make('activo')->boolean()->label('Activa'),
             ])
             ->recordActions([
                 EditAction::make(),
+                DeleteAction::make()->hidden(fn (Serie $record) => $record->tieneComprobantes()),
             ])
             ->defaultSort('serie');
     }

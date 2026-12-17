@@ -67,6 +67,18 @@
             </header>
 
             <div class="pos-panel-cuerpo">
+                {{-- Sucursal: solo se pregunta si hay más de una --}}
+                @if ($this->sucursales->count() > 1)
+                    <label style="display:flex;align-items:center;gap:.5rem;font-size:.875rem;">
+                        <span style="font-weight:600;">Sucursal</span>
+                        <select wire:model.live="sucursalId" style="flex:1;border-radius:.5rem;border:1px solid rgb(156 163 175 / .5);padding:.375rem .5rem;background:transparent;">
+                            @foreach ($this->sucursales as $id => $nombre)
+                                <option value="{{ $id }}">{{ $nombre }}</option>
+                            @endforeach
+                        </select>
+                    </label>
+                @endif
+
                 {{-- Boleta / Factura --}}
                 @if ($this->permiteFactura())
                     <div class="pos-segmento" role="group" aria-label="Tipo de comprobante">

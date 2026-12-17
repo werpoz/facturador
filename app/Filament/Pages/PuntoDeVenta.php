@@ -55,6 +55,9 @@ class PuntoDeVenta extends Page
 
     public ?int $clienteId = null;
 
+    /** Sucursal desde la que se emite; se recuerda por usuario y empresa. */
+    public ?int $sucursalId = null;
+
     public string $buscarCliente = '';
 
     public string $nuevoClienteNombre = '';
@@ -73,6 +76,28 @@ class PuntoDeVenta extends Page
     public function mount(): void
     {
         $this->clienteId = $this->clientesVarios()?->id;
+
+        $recordada = (int) session($this->claveSucursal());
+        $this->sucursalId = $this->sucursales()->has($recordada) ? $recordada : $this->sucursales()->keys()->first();
+    }
+
+    private function claveSucursal(): string
+    {
+        return 'pos.sucursal.'.auth()->id().'.'.Filament::getTenant()?->id;
+    }
+
+    /** Sucursales activas desde las que se puede vender (tienen una serie activa de boleta o factura). @return Collection<int,string> */
+    #[Computed]
+    public function sucursales(): Collection
+    {
+        return Filament::getTenant()->sucursales()->where('activo', true)
+            ->whereHas('series', fn ($q) => $q->where('activo', true)->whereIn('tipo_comprobante', [TipoComprobante::Boleta, TipoComprobante::Factura]))
+            ->orderBy('codigo_establecimiento')->pluck('nombre', 'id');
+    }
+
+    public function updatedSucursalId(): void
+    {
+        session([$this->claveSucursal() => $this->sucursalId]);
     }
 
     // ───────────────────────── Productos ─────────────────────────
@@ -399,6 +424,7 @@ class PuntoDeVenta extends Page
                 recibido: $this->recibido,
                 usuario: auth()->user(),
                 totalEsperado: $this->totales['total'],
+                sucursalId: $this->sucursalId,
             );
         } catch (ValidationException $e) {
             Notification::make()->danger()

@@ -41,6 +41,7 @@ class VentaRapidaService
         string|int|float|null $recibido = null,
         ?User $usuario = null,
         ?string $totalEsperado = null,
+        ?int $sucursalId = null,
     ): Comprobante {
         if ($carrito === []) {
             throw ValidationException::withMessages(['carrito' => 'Agrega al menos un producto.']);
@@ -54,9 +55,18 @@ class VentaRapidaService
             throw ValidationException::withMessages(['cliente' => 'Selecciona un cliente.']);
         }
 
-        $serie = $empresa->series()->where('tipo_comprobante', $tipo)->where('activo', true)->orderBy('serie')->first();
+        // Se emite desde la serie de la sucursal elegida; sin elegir, desde la primera serie activa del tipo
+        $sucursal = $sucursalId ? $empresa->sucursales()->where('activo', true)->find($sucursalId) : null;
+        if ($sucursalId && ! $sucursal) {
+            throw ValidationException::withMessages(['sucursal' => 'La sucursal elegida no existe o está desactivada.']);
+        }
+
+        $serie = $empresa->series()->where('tipo_comprobante', $tipo)->where('activo', true)
+            ->when($sucursal, fn ($q) => $q->where('sucursal_id', $sucursal->id))
+            ->orderBy('serie')->first();
         if (! $serie) {
-            throw ValidationException::withMessages(['serie' => "No hay una serie activa para {$tipo->getLabel()}."]);
+            $donde = $sucursal ? " en la sucursal {$sucursal->nombre}" : '';
+            throw ValidationException::withMessages(['serie' => "No hay una serie activa para {$tipo->getLabel()}{$donde}."]);
         }
 
         // Descripción y PRECIO se toman siempre de la base de datos, nunca del navegador:

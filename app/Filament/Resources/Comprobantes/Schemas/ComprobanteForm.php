@@ -12,6 +12,7 @@ use App\Enums\UnidadMedida;
 use App\Filament\Resources\Clientes\ClienteResource;
 use App\Models\Comprobante;
 use App\Models\Producto;
+use App\Models\Serie;
 use App\Services\Facturacion\CalculadoraTotales;
 use App\Support\Permisos;
 use Filament\Facades\Filament;
@@ -292,11 +293,15 @@ class ComprobanteForm
             return [];
         }
 
+        $variasSucursales = $tenant->sucursales()->where('activo', true)->count() > 1;
+
         return $tenant->series()
+            ->with('sucursal')
             ->where('tipo_comprobante', $tipo)
             ->where('activo', true)
             ->orderBy('serie')
-            ->pluck('serie', 'id')
+            ->get()
+            ->mapWithKeys(fn ($s) => [$s->id => $s->serie.($variasSucursales && $s->sucursal ? ' · '.$s->sucursal->nombre : '')])
             ->all();
     }
 
@@ -404,7 +409,12 @@ class ComprobanteForm
     {
         // Serie de la nota que empiece con la misma letra (F para facturas, B para boletas)
         $series = self::series($tipo);
-        $serieId = collect($series)->filter(fn ($s) => str_starts_with($s, $ref->serie[0]))->keys()->first();
+        $mismaLetra = collect($series)->filter(fn ($s) => str_starts_with($s, $ref->serie[0]));
+        // Entre las series posibles, mejor la de la misma sucursal que el comprobante que se corrige
+        $deSuSucursal = $ref->serieRelacion?->sucursal_id
+            ? $mismaLetra->filter(fn ($s, $id) => Serie::query()->whereKey($id)->where('sucursal_id', $ref->serieRelacion->sucursal_id)->exists())
+            : collect();
+        $serieId = ($deSuSucursal->isNotEmpty() ? $deSuSucursal : $mismaLetra)->keys()->first();
 
         $items = [];
         foreach ($ref->items as $i) {

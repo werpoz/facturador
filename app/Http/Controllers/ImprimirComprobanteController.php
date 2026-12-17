@@ -24,7 +24,7 @@ class ImprimirComprobanteController extends Controller
 
         abort_unless($user->canAccessTenant($comprobante->empresa), 403);
 
-        $comprobante->load(['empresa', 'cliente', 'items', 'referencia']);
+        $comprobante->load(['empresa', 'cliente', 'items', 'referencia', 'serieRelacion.sucursal']);
 
         // Solo un comprobante ACEPTADO por SUNAT (y no simulado) tiene valor tributario.
         // Cualquier otro se imprime con una marca bien visible y SIN código QR ni hash,

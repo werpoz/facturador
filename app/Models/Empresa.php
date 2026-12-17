@@ -47,6 +47,27 @@ class Empresa extends Model implements HasName
         return $this->hasMany(Serie::class);
     }
 
+    public function sucursales(): HasMany
+    {
+        return $this->hasMany(Sucursal::class);
+    }
+
+    /** Sucursal con código de establecimiento 0000 (la domicilio fiscal); se crea con los datos de la empresa si aún no existe. */
+    public function sucursalPrincipal(): Sucursal
+    {
+        return $this->sucursales()->firstOrCreate(
+            ['codigo_establecimiento' => '0000'],
+            [
+                'nombre' => 'Principal',
+                'direccion' => $this->direccion,
+                'ubigeo' => $this->ubigeo,
+                'departamento' => $this->departamento,
+                'provincia' => $this->provincia,
+                'distrito' => $this->distrito,
+            ],
+        );
+    }
+
     public function clientes(): HasMany
     {
         return $this->hasMany(Cliente::class);
@@ -69,6 +90,14 @@ class Empresa extends Model implements HasName
 
     protected static function booted(): void
     {
+        // La sucursal 0000 es el domicilio fiscal: si cambia la dirección de la empresa, cambia también ahí
+        static::updated(function (Empresa $e) {
+            $campos = ['direccion', 'ubigeo', 'departamento', 'provincia', 'distrito'];
+            if ($e->wasChanged($campos)) {
+                $e->sucursales()->where('codigo_establecimiento', '0000')->first()?->update($e->only($campos));
+            }
+        });
+
         static::deleting(function (Empresa $e) {
             if ($e->comprobantes()->exists() || $e->ventas()->exists()) {
                 throw new \LogicException('Una empresa con comprobantes o ventas no se puede eliminar.');
