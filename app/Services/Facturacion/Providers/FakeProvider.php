@@ -2,17 +2,21 @@
 
 namespace App\Services\Facturacion\Providers;
 
+use App\Enums\EstadoBaja;
 use App\Enums\EstadoComprobante;
 use App\Models\Comprobante;
+use App\Models\ComunicacionBaja;
+use App\Services\Facturacion\AnulaComprobantes;
 use App\Services\Facturacion\PayloadBuilder;
 use App\Services\Facturacion\PseProvider;
+use App\Services\Facturacion\RespuestaBaja;
 use App\Services\Facturacion\RespuestaPse;
 
 /**
  * Proveedor simulado para desarrollo y demos: acepta todo sin llamar a nadie.
  * Úsalo hasta tener las credenciales beta de Gior Technology.
  */
-class FakeProvider implements PseProvider
+class FakeProvider implements AnulaComprobantes, PseProvider
 {
     public function __construct(private PayloadBuilder $payload) {}
 
@@ -34,5 +38,15 @@ class FakeProvider implements PseProvider
             request: $request,
             response: ['simulado' => true],
         );
+    }
+
+    public function solicitarBaja(ComunicacionBaja $baja): RespuestaBaja
+    {
+        return new RespuestaBaja(EstadoBaja::Aceptada, "La comunicación de baja {$baja->identificador} ha sido aceptada (SIMULADO).", true, 200);
+    }
+
+    public function consultarBaja(ComunicacionBaja $baja): RespuestaBaja
+    {
+        return $this->solicitarBaja($baja);
     }
 }

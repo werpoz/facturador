@@ -6,6 +6,7 @@ use App\Enums\TipoAfectacionIgv;
 use App\Enums\TipoComprobante;
 use App\Models\Comprobante;
 use App\Models\ComprobanteItem;
+use App\Models\ComunicacionBaja;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
 
@@ -22,6 +23,31 @@ class GiorDocumento
         'INA' => ['codigo' => '9998', 'nombre' => 'INA', 'internacional' => 'FRE'],
         'GRA' => ['codigo' => '9996', 'nombre' => 'GRA', 'internacional' => 'FRE'],
     ];
+
+    /** Nombre del archivo de una comunicación de baja: RUC-RA-AAAAMMDD-NNNNN. */
+    public function nombreArchivoBaja(ComunicacionBaja $b): string
+    {
+        return $b->empresa->ruc.'-'.$b->identificador;
+    }
+
+    /** JSON de la comunicación de baja en el formato de Gior. */
+    public function construirBaja(ComunicacionBaja $b): array
+    {
+        $c = $b->comprobante;
+
+        return [
+            'identificador_comunicacion' => $b->identificador,
+            'fecha_emision_documentos_dados_baja' => $c->fecha_emision->format('Y-m-d'),
+            'numero_ruc_emisor' => $b->empresa->ruc,
+            'denominacion_emisor' => $b->empresa->razon_social,
+            'documentos_dados_baja' => [[
+                'codigo_tipo_documento' => $c->tipo_comprobante->value,
+                'serie_documento' => $c->serie,
+                'numero_correlativo_documento' => str_pad((string) (int) $c->correlativo, 8, '0', STR_PAD_LEFT),
+                'motivo_baja' => $b->motivo,
+            ]],
+        ];
+    }
 
     /**
      * Nombre del archivo según SUNAT, sin extensión: RUC-TIPO-SERIE-NUMERO. El número lleva 8 dígitos porque

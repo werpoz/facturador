@@ -2,14 +2,18 @@
 
 namespace App\Services\Facturacion\Providers;
 
+use App\Enums\EstadoBaja;
 use App\Enums\EstadoComprobante;
 use App\Exceptions\DocumentoNoVerificable;
 use App\Models\Comprobante;
+use App\Models\ComunicacionBaja;
 use App\Models\Empresa;
+use App\Services\Facturacion\AnulaComprobantes;
 use App\Services\Facturacion\Gior\GiorCliente;
 use App\Services\Facturacion\Gior\GiorDocumento;
 use App\Services\Facturacion\Gior\GiorException;
 use App\Services\Facturacion\PseProvider;
+use App\Services\Facturacion\RespuestaBaja;
 use App\Services\Facturacion\RespuestaPse;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Arr;
@@ -28,7 +32,7 @@ use RuntimeException;
  * caída, datos inválidos, respuesta que no es JSON) es un problema por resolver: se lanza excepción,
  * queda en "Error" y se reintenta con el mismo número.
  */
-class GiorProvider implements PseProvider
+class GiorProvider implements AnulaComprobantes, PseProvider
 {
     public function __construct(private GiorDocumento $documento, private GiorCliente $cliente) {}
 
@@ -64,6 +68,65 @@ class GiorProvider implements PseProvider
         }
 
         return $this->aceptado($comprobante, $archivo, $envio->status(), $request, (array) $envio->json(), $hash);
+    }
+
+    public function solicitarBaja(ComunicacionBaja $baja): RespuestaBaja
+    {
+        $empresa = $baja->empresa;
+        $archivo = $this->documento->nombreArchivoBaja($baja);
+
+        $firma = $this->llamar($empresa, 'post', '/api/cpe/sign', [
+            'file_name' => $archivo,
+            'file_content' => base64_encode(json_encode($this->documento->construirBaja($baja), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)),
+        ]);
+        if (! $firma->successful() || blank($firma->json('xml'))) {
+            return $this->falloDeBaja($firma);
+        }
+
+        $envio = $this->llamar($empresa, 'post', '/api/cpe/send', ['file_name' => $archivo, 'file_content' => $firma->json('xml')]);
+        if (! $envio->successful()) {
+            return $this->falloDeBaja($envio);
+        }
+
+        // SUNAT procesa las bajas aparte: no hay CDR todavía, se consulta después
+        return new RespuestaBaja(EstadoBaja::Pendiente, $envio->json('message'), enviada: true, httpStatus: $envio->status());
+    }
+
+    public function consultarBaja(ComunicacionBaja $baja): RespuestaBaja
+    {
+        $archivo = $this->documento->nombreArchivoBaja($baja);
+        $r = $this->llamar($baja->empresa, 'get', "/api/cpe/{$archivo}/status");
+        $datos = $r->json();
+
+        if (! $r->successful() || ! is_array($datos)) {
+            throw GiorException::desdeRespuesta($r->status(), $datos, $r->body());
+        }
+
+        $detalle = trim(($datos['message'] ?? '').' '.($datos['error_detail'] ?? ''));
+
+        return match ($datos['document_status'] ?? null) {
+            1 => new RespuestaBaja(EstadoBaja::Aceptada, $datos['message'] ?? 'Baja aceptada.', true, $r->status()),
+            0, 5 => new RespuestaBaja(EstadoBaja::Rechazada, $detalle ?: 'La baja fue rechazada.', true, $r->status()),
+            default => new RespuestaBaja(EstadoBaja::Pendiente, $datos['message'] ?? 'Sigue en proceso en SUNAT.', true, $r->status()),
+        };
+    }
+
+    /** Un paso de la baja no salió: rechazo definitivo, ya enviada antes, o falla que se reintenta. */
+    private function falloDeBaja(Response $r): RespuestaBaja
+    {
+        $json = $r->json();
+
+        if (is_array($json) && ($json['is_rejected'] ?? false) === true) {
+            $detalle = implode(' ', array_filter(Arr::flatten((array) ($json['errors'] ?? [])), 'is_scalar'));
+
+            return new RespuestaBaja(EstadoBaja::Rechazada, trim(($json['title'] ?? 'Baja rechazada.').' '.$detalle), true, $r->status());
+        }
+
+        if (! $r->serverError() && preg_match('/ya (ha sido|fue) (informado|registrado)/iu', json_encode($json, JSON_UNESCAPED_UNICODE) ?: '')) {
+            return new RespuestaBaja(EstadoBaja::Pendiente, 'Ya estaba enviada: se consulta su estado.', enviada: true, httpStatus: $r->status());
+        }
+
+        throw GiorException::desdeRespuesta($r->status(), $json, $r->body());
     }
 
     /** @param array<string,mixed> $cuerpo */

@@ -2,11 +2,14 @@
 
 namespace App\Console\Commands;
 
+use App\Enums\EstadoBaja;
 use App\Enums\EstadoComprobante;
 use App\Enums\RolEmpresa;
 use App\Filament\Resources\Comprobantes\ComprobanteResource;
+use App\Jobs\EnviarBajaJob;
 use App\Jobs\EnviarComprobanteJob;
 use App\Models\Comprobante;
+use App\Models\ComunicacionBaja;
 use App\Models\User;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
@@ -48,7 +51,17 @@ class VigilarEnvios extends Command
                 }
             });
 
-        $this->info("Reencolados: {$reencolados} · Alertas enviadas: {$alertas}");
+        // Bajas que se quedaron esperando (cola caída, reinicio del worker...): se retoman
+        $bajas = 0;
+        ComunicacionBaja::query()
+            ->whereIn('estado', [EstadoBaja::Pendiente, EstadoBaja::Error])
+            ->where('updated_at', '<=', now()->subMinutes(5))
+            ->each(function (ComunicacionBaja $b) use (&$bajas) {
+                EnviarBajaJob::dispatch($b->id);
+                $bajas++;
+            });
+
+        $this->info("Reencolados: {$reencolados} · Alertas enviadas: {$alertas} · Bajas retomadas: {$bajas}");
 
         return self::SUCCESS;
     }

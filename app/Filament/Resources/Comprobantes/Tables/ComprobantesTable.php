@@ -7,6 +7,7 @@ use App\Enums\Permiso;
 use App\Enums\TipoComprobante;
 use App\Filament\Resources\Comprobantes\ComprobanteResource;
 use App\Models\Comprobante;
+use App\Services\Facturacion\BajaService;
 use App\Services\Facturacion\EmisionService;
 use App\Support\Permisos;
 use Filament\Actions\Action;
@@ -14,6 +15,7 @@ use Filament\Actions\ActionGroup;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
 use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
@@ -96,6 +98,7 @@ class ComprobantesTable
                         ->openUrlInNewTab()
                         ->visible(fn (Comprobante $r) => $r->correlativo !== null),
                     ...self::accionesArchivos(),
+                    self::accionBaja(),
                     Action::make('nota_credito')
                         ->label('Nota')
                         ->icon(Heroicon::OutlinedReceiptRefund)
@@ -155,6 +158,34 @@ class ComprobantesTable
             ->modalContent(fn (Comprobante $r) => view('filament.comprobantes.vista-previa', ['url' => route('comprobantes.imprimir', $r)]))
             ->modalSubmitAction(false)
             ->modalCancelActionLabel('Cerrar');
+    }
+
+    /** Comunicación de baja ante SUNAT: anula una factura (o nota de factura) sin emitir una nota de crédito. */
+    public static function accionBaja(): Action
+    {
+        return Action::make('baja')
+            ->label('Dar de baja')
+            ->icon(Heroicon::OutlinedNoSymbol)
+            ->color('danger')
+            ->visible(fn (Comprobante $r) => Permisos::puede(Permiso::EmitirNotas)
+                && in_array($r->estado, [EstadoComprobante::Aceptado, EstadoComprobante::Observado], true)
+                && app(BajaService::class)->motivoNoPuede($r) === null)
+            ->modalHeading(fn (Comprobante $r) => "¿Dar de baja {$r->numero}?")
+            ->modalDescription('Se comunicará a SUNAT que este comprobante queda anulado. La respuesta puede tardar unos minutos y, una vez aceptada, no se puede deshacer: la mercadería vuelve al inventario y la nota de venta se ajusta.')
+            ->modalSubmitActionLabel('Dar de baja')
+            ->schema([
+                Textarea::make('motivo')->label('Motivo de la baja')->required()->minLength(4)->maxLength(250)->rows(2)
+                    ->placeholder('Ej.: Error en el RUC del cliente'),
+            ])
+            ->action(function (Comprobante $record, array $data) {
+                try {
+                    $baja = app(BajaService::class)->solicitar($record, $data['motivo'], auth()->id());
+                    Notification::make()->success()->title("Baja {$baja->identificador} enviada")->body('SUNAT responde en unos minutos; te avisaremos.')->send();
+                } catch (ValidationException $e) {
+                    Notification::make()->danger()->title('No se pudo dar de baja')
+                        ->body(implode("\n", collect($e->errors())->flatten()->all()))->persistent()->send();
+                }
+            });
     }
 
     public static function accionDuplicar(): Action

@@ -105,6 +105,25 @@ class ComprobanteInfolist
                             ]),
                     ]),
 
+                Section::make('Comunicación de baja')
+                    ->columnSpanFull()
+                    ->columns(['default' => 2, 'md' => 4])
+                    ->visible(fn (Comprobante $record) => $record->bajas()->exists())
+                    ->schema([
+                        TextEntry::make('baja_identificador')->label('Comunicación')
+                            ->state(fn (Comprobante $record) => $record->bajas->first()?->identificador)->copyable(),
+                        TextEntry::make('baja_estado')->label('Estado')->badge()
+                            ->state(fn (Comprobante $record) => $record->bajas->first()?->estado),
+                        TextEntry::make('baja_fecha')->label('Solicitada')
+                            ->state(fn (Comprobante $record) => $record->bajas->first()?->created_at)->dateTime('d/m/Y H:i'),
+                        TextEntry::make('baja_usuario')->label('Por')
+                            ->state(fn (Comprobante $record) => $record->bajas->first()?->user?->name)->placeholder('-'),
+                        TextEntry::make('baja_motivo')->label('Motivo')->columnSpanFull()
+                            ->state(fn (Comprobante $record) => $record->bajas->first()?->motivo),
+                        TextEntry::make('baja_mensaje')->label('Respuesta de SUNAT')->columnSpanFull()->placeholder('Esperando respuesta…')
+                            ->state(fn (Comprobante $record) => $record->bajas->first()?->sunat_mensaje),
+                    ]),
+
                 Section::make('Respuesta SUNAT / PSE')
                     ->columnSpanFull()
                     ->columns(3)

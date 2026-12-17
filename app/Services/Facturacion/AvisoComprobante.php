@@ -30,7 +30,7 @@ class AvisoComprobante
         $aviso = Notification::make()
             ->title($titulo)
             ->body($cuerpo)
-            ->icon('heroicon-o-exclamation-triangle')
+            ->icon($color === 'success' ? 'heroicon-o-check-circle' : 'heroicon-o-exclamation-triangle')
             ->color($color)
             ->actions([
                 Action::make('ver')->label('Ver comprobante')->button()

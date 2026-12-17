@@ -173,6 +173,11 @@ class Comprobante extends Model
         return $this->belongsTo(Comprobante::class, 'comprobante_referencia_id');
     }
 
+    public function bajas(): HasMany
+    {
+        return $this->hasMany(ComunicacionBaja::class)->latest('id');
+    }
+
     /** El rechazado que esta copia viene a corregir. */
     public function reemplazaA(): BelongsTo
     {
