@@ -171,7 +171,7 @@ class ComprobantesTable
                 && in_array($r->estado, [EstadoComprobante::Aceptado, EstadoComprobante::Observado], true)
                 && app(BajaService::class)->motivoNoPuede($r) === null)
             ->modalHeading(fn (Comprobante $r) => "¿Dar de baja {$r->numero}?")
-            ->modalDescription('Se comunicará a SUNAT que este comprobante queda anulado. La respuesta puede tardar unos minutos y, una vez aceptada, no se puede deshacer: la mercadería vuelve al inventario y la nota de venta se ajusta.')
+            ->modalDescription('Úsalo solo si el comprobante NO se entregó al cliente; si ya lo recibió, emite una nota de crédito. Se comunicará a SUNAT que queda anulado. La respuesta puede tardar unos minutos y, una vez aceptada, no se puede deshacer: la mercadería vuelve al inventario y la nota de venta se ajusta.')
             ->modalSubmitActionLabel('Dar de baja')
             ->schema([
                 Textarea::make('motivo')->label('Motivo de la baja')->required()->minLength(4)->maxLength(250)->rows(2)
