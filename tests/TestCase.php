@@ -4,7 +4,10 @@ namespace Tests;
 
 use App\Models\Empresa;
 use App\Services\Facturacion\Gior\GiorCliente;
+use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+use Illuminate\Http\Client\ResponseSequence;
+use Illuminate\Support\Facades\Http;
 
 abstract class TestCase extends BaseTestCase
 {
@@ -18,5 +21,34 @@ abstract class TestCase extends BaseTestCase
         config(['facturacion.gior.url_demo' => 'https://pse.test']);
         // Token ya obtenido: así cada prueba simula solo las respuestas de emisión
         app(GiorCliente::class)->recordarToken($empresa->fresh(), 'jwt-prueba', 120);
+    }
+
+    /** Respuesta de /api/cpe/sign del proveedor. */
+    protected function giorFirma(string $hash = 'HASHREAL=='): PromiseInterface
+    {
+        return Http::response(['message' => 'El comprobante ha sido firmado con éxito.', 'xml' => base64_encode('<xml-firmado/>'), 'hash_code' => $hash]);
+    }
+
+    /** Respuesta de /api/cpe/send cuando SUNAT acepta (con observaciones si se indican). */
+    protected function giorAceptado(array $observaciones = []): PromiseInterface
+    {
+        return Http::response([
+            'message' => 'El comprobante ha sido aceptada por SUNAT/OSE.',
+            'observations' => json_encode($observaciones),
+            'xml' => base64_encode('<xml-aceptado/>'),
+            'cdr' => base64_encode('<cdr/>'),
+        ]);
+    }
+
+    /** Respuesta de /api/cpe/send cuando SUNAT rechaza de forma definitiva. */
+    protected function giorRechazado(string ...$errores): PromiseInterface
+    {
+        return Http::response(['status' => 400, 'is_rejected' => true, 'title' => 'Comprobante rechazado por SUNAT.', 'errors' => $errores ?: ['Dato no permitido.']], 400);
+    }
+
+    /** Simula el proveedor: firma siempre bien y el envío responde lo que se indique. */
+    protected function fingirGior(PromiseInterface|ResponseSequence $envio): void
+    {
+        Http::fake(['pse.test/api/cpe/sign' => $this->giorFirma(), 'pse.test/api/cpe/send' => $envio]);
     }
 }

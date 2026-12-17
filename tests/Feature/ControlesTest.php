@@ -26,7 +26,6 @@ use App\Services\Facturacion\EmisionService;
 use Database\Seeders\DatabaseSeeder;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Validation\ValidationException;
@@ -89,7 +88,7 @@ class ControlesTest extends TestCase
     private function usarGior(): void
     {
         $this->conectarGiorDePrueba($this->empresa);
-        Http::fake(['pse.test/*' => Http::response(['aceptado' => true, 'codigo' => '0', 'mensaje' => 'Aceptada', 'hash' => 'HASHREAL=='])]);
+        $this->fingirGior($this->giorAceptado());
     }
 
     private function assertNoEmite(string $campo, Comprobante $c): void

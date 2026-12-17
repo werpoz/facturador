@@ -322,14 +322,18 @@ class FlujosTest extends TestCase
     {
         $this->conectarGiorDePrueba($this->empresa);
 
-        Http::fakeSequence('pse.test/*')
-            ->push(['aceptado' => true, 'codigo' => '0', 'mensaje' => 'Aceptada', 'hash' => 'abc', 'enlace_pdf' => 'https://pse.test/f.pdf'])
-            ->push(['aceptado' => false, 'codigo' => '2800', 'mensaje' => 'El dato ingresado en el tipo de documento de identidad del receptor no esta permitido.'], 200)
-            ->push('Error interno', 503);
+        Http::fake([
+            'pse.test/api/cpe/sign' => $this->giorFirma('abc'),
+            'pse.test/api/cpe/send' => Http::sequence()
+                ->push(['message' => 'Aceptada', 'observations' => '[]', 'xml' => base64_encode('<xml/>'), 'cdr' => base64_encode('<cdr/>')])
+                ->push(['status' => 400, 'is_rejected' => true, 'title' => 'Comprobante rechazado por SUNAT.', 'errors' => ['2800 - El dato ingresado en el tipo de documento de identidad del receptor no esta permitido.']], 400)
+                ->push('Error interno', 503),
+        ]);
 
         $ok = $this->factura()->refresh();
         $this->assertSame(EstadoComprobante::Aceptado, $ok->estado);
-        $this->assertSame('https://pse.test/f.pdf', $ok->enlace_pdf);
+        $this->assertSame('abc', $ok->hash);
+        $this->assertSame(route('comprobantes.cpe', [$ok, 'xml'], false), $ok->enlace_xml);
 
         $rechazado = $this->factura()->refresh();
         $this->assertSame(EstadoComprobante::Rechazado, $rechazado->estado);

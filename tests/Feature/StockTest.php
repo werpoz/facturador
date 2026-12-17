@@ -144,9 +144,9 @@ class StockTest extends TestCase
     public function test_si_sunat_rechaza_el_stock_vuelve_y_al_corregir_sale_de_nuevo(): void
     {
         $this->conectarGiorDePrueba($this->empresa);
-        Http::fakeSequence('pse.test/*')
-            ->push(['aceptado' => false, 'codigo' => '2800', 'mensaje' => 'Rechazado'])
-            ->push(['aceptado' => true, 'codigo' => '0', 'mensaje' => 'Aceptada']);
+        $this->fingirGior(Http::sequence()
+            ->pushResponse($this->giorRechazado('Rechazado'))
+            ->pushResponse($this->giorAceptado()));
 
         $rechazada = $this->vender(['P002' => 4]);
         $this->assertSame(EstadoComprobante::Rechazado, $rechazada->estado);

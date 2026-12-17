@@ -1,0 +1,204 @@
+<?php
+
+namespace App\Services\Facturacion\Gior;
+
+use App\Enums\TipoAfectacionIgv;
+use App\Enums\TipoComprobante;
+use App\Models\Comprobante;
+use App\Models\ComprobanteItem;
+use Brick\Math\BigDecimal;
+use Brick\Math\RoundingMode;
+
+/**
+ * Arma el JSON de un comprobante tal como lo pide Gior (PSE): sección "Examples" de su documentación.
+ * Este es el único lugar que conoce el formato del proveedor; el resto del sistema usa el modelo Comprobante.
+ */
+class GiorDocumento
+{
+    /** @var array<string, array{codigo:string, nombre:string, internacional:string}> */
+    private const TRIBUTOS = [
+        'IGV' => ['codigo' => '1000', 'nombre' => 'IGV', 'internacional' => 'VAT'],
+        'EXO' => ['codigo' => '9997', 'nombre' => 'EXO', 'internacional' => 'VAT'],
+        'INA' => ['codigo' => '9998', 'nombre' => 'INA', 'internacional' => 'FRE'],
+        'GRA' => ['codigo' => '9996', 'nombre' => 'GRA', 'internacional' => 'FRE'],
+    ];
+
+    /**
+     * Nombre del archivo según SUNAT, sin extensión: RUC-TIPO-SERIE-NUMERO. El número lleva 8 dígitos porque
+     * Gior verifica que coincida con el del XML ("B001-00000001"); sin ceros el envío se rechaza (error 1036).
+     */
+    public function nombreArchivo(Comprobante $c): string
+    {
+        return implode('-', [$c->empresa->ruc, $c->tipo_comprobante->value, $c->serie, str_pad((string) (int) $c->correlativo, 8, '0', STR_PAD_LEFT)]);
+    }
+
+    public function construir(Comprobante $c): array
+    {
+        $c->loadMissing(['empresa', 'cliente', 'items', 'referencia', 'serieRelacion.sucursal']);
+
+        $esNota = $c->tipo_comprobante->esNota();
+        $cliente = $c->datosCliente();
+
+        $documento = [
+            'numeracion' => $c->numero,
+            'fecha_emision' => $c->fecha_emision->format('Y-m-d'),
+            'hora_emision' => ($c->emitido_at ?? $c->created_at)?->format('H:i:s'),
+            'moneda' => $c->moneda->value,
+            ...$this->datosNota($c),
+            ...$this->emisor($c),
+            'tipo_documento_identidad_adquirente' => $cliente['tipo']->value,
+            'numero_documento_identidad_adquirente' => $cliente['numero'],
+            'denominacion_adquirente' => $cliente['nombre'],
+            'correo_electronico_adquirente' => $c->cliente?->email,
+            'direccion_adquirente' => $cliente['direccion'],
+            'codigo_pais_adquirente' => 'PE',
+            'items' => $c->items->map(fn (ComprobanteItem $i) => $this->item($i, $esNota))->values()->all(),
+            'monto_total_tributos' => $this->monto($c->igv),
+            'tributos' => $this->tributos($c),
+            'total' => $this->monto($c->total),
+        ];
+
+        if (! $esNota) {
+            $valorVenta = BigDecimal::of($c->op_gravadas)->plus($c->op_exoneradas)->plus($c->op_inafectas);
+            $documento += [
+                'tipo_operacion' => '0101', // venta interna
+                'total_valor_venta' => $this->monto($valorVenta),
+                'subtotal_venta' => $this->monto($c->total),
+            ];
+
+            if ($c->forma_pago === 'Credito' && $c->fecha_vencimiento) {
+                $documento['fecha_vencimiento'] = $c->fecha_vencimiento->format('Y-m-d');
+                $documento['forma_pago_credito'] = [
+                    'monto_neto_pendiente_pago' => $this->monto($c->total),
+                    'cuotas' => [['monto' => $this->monto($c->total), 'fecha_pago' => $c->fecha_vencimiento->format('Y-m-d')]],
+                ];
+            }
+        }
+
+        // Lo que no tiene valor se omite: Gior valida los campos que llegan, no los que faltan
+        return array_filter($documento, fn ($v) => $v !== null && $v !== '');
+    }
+
+    /** Emisor: los datos de la empresa y el local (sucursal) desde el que se emite. */
+    private function emisor(Comprobante $c): array
+    {
+        $empresa = $c->empresa;
+        $sucursal = $c->serieRelacion?->sucursal;
+        $local = $sucursal?->direccion ? $sucursal : $empresa;
+
+        return [
+            'numero_ruc_emisor' => $empresa->ruc,
+            'denominacion_emisor' => $empresa->razon_social,
+            'nombre_comercial_emisor' => $empresa->nombre_comercial,
+            'direccion_emisor' => $local->direccion,
+            'urbanizacion_emisor' => '-',
+            'provincia_emisor' => $local->provincia,
+            'ubigeo_emisor' => $local->ubigeo,
+            'departamento_emisor' => $local->departamento,
+            'distrito_emisor' => $local->distrito,
+            'codigo_pais_emisor' => 'PE',
+            'codigo_local_anexo_emisor' => $sucursal?->codigo_establecimiento ?? '0000',
+        ];
+    }
+
+    /** Campos propios de las notas de crédito y débito. */
+    private function datosNota(Comprobante $c): array
+    {
+        if (! $c->tipo_comprobante->esNota()) {
+            return [];
+        }
+
+        $tipo = $c->tipo_comprobante === TipoComprobante::NotaCredito ? 'credito' : 'debito';
+
+        return [
+            "codigo_tipo_nota_{$tipo}" => $c->motivo_codigo,
+            "motivo_sustenta_emision_nota_{$tipo}" => $c->motivo_descripcion,
+            'documentos_afectados' => [[
+                'numeracion' => $c->referencia?->numero,
+                'tipo_documento' => $c->referencia?->tipo_comprobante->value,
+            ]],
+        ];
+    }
+
+    private function item(ComprobanteItem $i, bool $esNota): array
+    {
+        $gratuito = $i->tipo_afectacion_igv->esGratuito();
+        $tributo = self::TRIBUTOS[$this->clave($i->tipo_afectacion_igv)];
+        $tasa = $i->tipo_afectacion_igv->pagaIgv() ? $this->tasaIgv() : '0.00';
+
+        return [
+            'unidad_medida' => $i->unidad_medida->value,
+            'cantidad' => (string) $i->cantidad,
+            'codigo' => $i->codigo,
+            'descripcion' => $i->descripcion,
+            // Gratuito: no se cobra (valor 0) y el precio que se informa es el de referencia (código 02)
+            'valor_unitario' => $gratuito ? '0.00' : $this->monto($i->valor_unitario, 6),
+            // Gratuito: el precio de referencia es SIN IGV (Gior exige valor de venta = cantidad × este precio, y el IGV sale de ahí)
+            'precio_venta_unitario' => $this->monto($gratuito ? $i->valor_referencial : $i->precio_unitario, 6),
+            'codigo_precio_venta_unitario' => $gratuito ? '02' : '01',
+            // En las notas Gior suma el impuesto de la línea sin contar lo gratuito (error 3292 si no es 0.00); en facturas sí cuenta
+            'monto_total_tributos' => $esNota && $gratuito ? '0.00' : $this->monto($i->igv),
+            'tributos' => [[
+                'monto_base' => $this->monto($i->valor_venta),
+                'monto_tributo' => $this->monto($i->igv),
+                'tasa_tributo' => $tasa,
+                'tipo_afectacion_igv' => $i->tipo_afectacion_igv->value,
+                'codigo_tributo' => $tributo['codigo'],
+                'nombre_tributo' => $tributo['nombre'],
+                'codigo_internacional_tributo' => $tributo['internacional'],
+            ]],
+            'valor_venta' => $this->monto($i->valor_venta),
+        ];
+    }
+
+    /** Totales por tipo de tributo: solo los que tienen base. */
+    private function tributos(Comprobante $c): array
+    {
+        $filas = [
+            'IGV' => [$c->op_gravadas, $c->igv],
+            'EXO' => [$c->op_exoneradas, '0'],
+            'INA' => [$c->op_inafectas, '0'],
+            'GRA' => [$c->op_gratuitas, $c->igv_gratuitas],
+        ];
+
+        $tributos = [];
+        foreach ($filas as $clave => [$base, $monto]) {
+            if (BigDecimal::of($base)->isGreaterThan(0)) {
+                $t = self::TRIBUTOS[$clave];
+                $tributos[] = [
+                    'monto_base' => $this->monto($base),
+                    'monto_tributo' => $this->monto($monto),
+                    'codigo_tributo' => $t['codigo'],
+                    'nombre_tributo' => $t['nombre'],
+                    'codigo_internacional_tributo' => $t['internacional'],
+                ];
+            }
+        }
+
+        // Una nota sin importes igual declara su tributo, como en los ejemplos del proveedor
+        return $tributos ?: [[
+            'monto_base' => '0.00', 'monto_tributo' => '0.00',
+            'codigo_tributo' => '1000', 'nombre_tributo' => 'IGV', 'codigo_internacional_tributo' => 'VAT',
+        ]];
+    }
+
+    private function clave(TipoAfectacionIgv $a): string
+    {
+        return match ($a) {
+            TipoAfectacionIgv::Gravado => 'IGV',
+            TipoAfectacionIgv::GravadoGratuito => 'GRA',
+            TipoAfectacionIgv::Exonerado => 'EXO',
+            TipoAfectacionIgv::Inafecto => 'INA',
+        };
+    }
+
+    private function tasaIgv(): string
+    {
+        return (string) BigDecimal::of(config('facturacion.igv', '0.18'))->multipliedBy(100)->toScale(2, RoundingMode::HalfUp);
+    }
+
+    private function monto(mixed $valor, int $decimales = 2): string
+    {
+        return (string) BigDecimal::of((string) ($valor ?? 0))->toScale($decimales, RoundingMode::HalfUp);
+    }
+}

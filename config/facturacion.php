@@ -34,8 +34,6 @@ return [
     'gior' => [
         'url_demo' => env('GIOR_URL_DEMO') ?: 'https://demo-api.sendfact.com',
         'url_produccion' => env('GIOR_URL_PRODUCCION') ?: 'https://api.sendfact.com',
-        // TODO (T2): reemplazar por sign → send → status según la documentación
-        'endpoint_emitir' => '/api/comprobantes',
         'timeout' => (int) env('GIOR_TIMEOUT', 30),
     ],
 ];

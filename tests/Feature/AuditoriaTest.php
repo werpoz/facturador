@@ -240,7 +240,7 @@ class AuditoriaTest extends TestCase
         // Solo un rechazo explícito es definitivo
         Http::swap(new Factory);
         $this->conectarGiorDePrueba($this->empresa);
-        Http::fake(['pse.test/*' => Http::response(['aceptado' => false, 'codigo' => '2800', 'mensaje' => 'Dato no permitido'])]);
+        $this->fingirGior($this->giorRechazado('Dato no permitido'));
         $c = $this->svc->emitir($this->borrador([['P002', 1]]));
         (new EnviarComprobanteJob($c->id))->handle($this->svc);
         $this->assertSame(EstadoComprobante::Rechazado, $c->refresh()->estado);

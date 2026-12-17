@@ -4,24 +4,32 @@ namespace App\Services\Facturacion\Providers;
 
 use App\Enums\EstadoComprobante;
 use App\Models\Comprobante;
+use App\Models\Empresa;
 use App\Services\Facturacion\Gior\GiorCliente;
-use App\Services\Facturacion\PayloadBuilder;
+use App\Services\Facturacion\Gior\GiorDocumento;
+use App\Services\Facturacion\Gior\GiorException;
 use App\Services\Facturacion\PseProvider;
 use App\Services\Facturacion\RespuestaPse;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 
 /**
- * Integración con el PSE Gior Technology.
+ * Integración con el PSE Gior Technology (Sendfact), según su manual de integración:
+ *   1. POST /api/cpe/sign  → firma el JSON del comprobante y devuelve el XML firmado y su hash
+ *   2. POST /api/cpe/send  → envía el XML firmado a SUNAT/OSE y devuelve el CDR
+ *   3. GET  /api/cpe/{archivo}/status → consulta el estado (se usa si el envío falla sin ser un rechazo)
  *
- * ⚠️ IMPORTANTE: los nombres de campos, la URL y la forma de autenticación de este archivo
- * son PROVISIONALES. Ajusta `transformar()` y `interpretar()` según la documentación
- * oficial que te entregue Gior Technology. Es el ÚNICO archivo que debería cambiar.
+ * "Rechazado" es definitivo: quema el número y devuelve el stock. Por eso SOLO se acepta como tal
+ * un error que el PSE marca con `is_rejected: true`. Todo lo demás (token vencido, límite de peticiones,
+ * caída, datos inválidos, respuesta que no es JSON) es un problema por resolver: se lanza excepción,
+ * queda en "Error" y se reintenta con el mismo número.
  */
 class GiorProvider implements PseProvider
 {
-    public function __construct(private PayloadBuilder $payload, private GiorCliente $cliente) {}
+    public function __construct(private GiorDocumento $documento, private GiorCliente $cliente) {}
 
     public function nombre(): string
     {
@@ -31,65 +39,158 @@ class GiorProvider implements PseProvider
     public function enviar(Comprobante $comprobante): RespuestaPse
     {
         $empresa = $comprobante->empresa;
+        $archivo = $this->documento->nombreArchivo($comprobante);
+        $documento = $this->documento->construir($comprobante);
+        $request = ['file_name' => $archivo, 'documento' => $documento];
 
-        $base = $this->cliente->urlBase($empresa);
+        // 1. Firmar
+        $firma = $this->llamar($empresa, 'post', '/api/cpe/sign', [
+            'file_name' => $archivo,
+            'file_content' => base64_encode(json_encode($documento, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)),
+        ]);
+        if (! $firma->successful() || blank($firma->json('xml'))) {
+            return $this->resolverFallo($firma, $comprobante, $archivo, $request, rechazoValido: false);
+        }
+        $hash = $firma->json('hash_code');
 
-        $request = $this->transformar($this->payload->construir($comprobante));
+        // 2. Enviar
+        $envio = $this->llamar($empresa, 'post', '/api/cpe/send', [
+            'file_name' => $archivo,
+            'file_content' => $firma->json('xml'),
+        ]);
+        if (! $envio->successful()) {
+            return $this->resolverFallo($envio, $comprobante, $archivo, $request, rechazoValido: true, hash: $hash);
+        }
 
+        return $this->aceptado($comprobante, $archivo, $envio->status(), $request, (array) $envio->json(), $hash);
+    }
+
+    /** @param array<string,mixed> $cuerpo */
+    private function llamar(Empresa $empresa, string $metodo, string $ruta, array $cuerpo = []): Response
+    {
         $http = Http::withToken($this->cliente->token($empresa))
             ->acceptJson()
-            ->timeout(config('facturacion.gior.timeout'))
-            ->post(rtrim($base, '/').config('facturacion.gior.endpoint_emitir'), $request);
+            ->timeout(config('facturacion.gior.timeout'));
 
-        $json = $http->json();
-        if ($http->status() === 401) {
+        $respuesta = $metodo === 'get'
+            ? $http->get($this->cliente->urlBase($empresa).$ruta)
+            : $http->post($this->cliente->urlBase($empresa).$ruta, $cuerpo);
+
+        if ($respuesta->status() === 401) {
             $this->cliente->olvidarToken($empresa); // el próximo reintento pide un token nuevo
         }
 
-        // "Rechazado" es definitivo: quema el número y devuelve el stock. Por eso SOLO se acepta como tal
-        // una respuesta bien formada en la que el PSE dice explícitamente que SUNAT lo rechazó.
-        // Todo lo demás (token vencido, límite de peticiones, caída, respuesta que no es JSON o incompleta)
-        // es un problema de comunicación: se lanza excepción, queda en "Error" y se reintenta con el mismo número.
-        if ($http->serverError()
-            || in_array($http->status(), [401, 403, 404, 408, 429], true)
-            || ! is_array($json)
-            || ! array_key_exists('aceptado', $json)) {
-            throw new RuntimeException("Respuesta no válida del PSE (HTTP {$http->status()}): ".mb_substr($http->body(), 0, 300));
+        return $respuesta;
+    }
+
+    /**
+     * Un paso falló. Solo es un rechazo si el envío a SUNAT lo dice explícitamente. Si el error es el 1033 (ya
+     * registrado), se consulta el estado por si el documento ya fue aceptado (p. ej. un envío cuya respuesta se perdió).
+     */
+    private function resolverFallo(Response $r, Comprobante $c, string $archivo, array $request, bool $rechazoValido, ?string $hash = null): RespuestaPse
+    {
+        $json = $r->json();
+
+        if ($rechazoValido && is_array($json) && ($json['is_rejected'] ?? false) === true) {
+            return $this->rechazado($r->status(), $request, $json, $hash);
         }
 
-        return $this->interpretar($http->status(), $request, $json);
+        // Solo "ya registrado" pide consultar el estado: el error temporal 1033 del manual, o el aviso "El archivo ya
+        // ha sido informado anteriormente". Cualquier otro fallo de validación NO significa que el documento llegó.
+        $yaRegistrado = (bool) preg_match('/1033|ya (ha sido|fue) (informado|registrado)/iu', json_encode($json, JSON_UNESCAPED_UNICODE) ?: '');
+
+        if ($yaRegistrado && ! $r->serverError()) {
+            try {
+                $estado = $this->llamar($c->empresa, 'get', "/api/cpe/{$archivo}/status");
+                $datos = $estado->json();
+                if ($estado->successful() && is_array($datos)) {
+                    return match ($datos['document_status'] ?? null) {
+                        1 => $this->aceptado($c, $archivo, $estado->status(), $request, $datos, $hash),
+                        0 => $this->rechazado($estado->status(), $request, $datos + ['title' => $datos['message'] ?? 'Rechazado', 'errors' => [$datos['error_detail'] ?? '']], $hash),
+                        default => throw GiorException::desdeRespuesta($r->status(), $json, $r->body()),
+                    };
+                }
+            } catch (GiorException $e) {
+                throw $e;
+            } catch (\Throwable) {
+                // la consulta no ayudó: se informa el error original
+            }
+        }
+
+        throw GiorException::desdeRespuesta($r->status(), $json, $r->body());
     }
 
-    /** Convierte el payload neutro al formato que pide Gior. TODO: ajustar con su documentación. */
-    protected function transformar(array $datos): array
+    private function rechazado(int $status, array $request, array $json, ?string $hash): RespuestaPse
     {
-        return $datos;
-    }
+        $detalle = implode(' ', array_filter(Arr::flatten((array) ($json['errors'] ?? [])), 'is_scalar'));
 
-    /** Lee la respuesta de Gior. TODO: ajustar las claves con su documentación. */
-    protected function interpretar(int $status, array $request, array $json): RespuestaPse
-    {
-        $codigo = (string) Arr::get($json, 'sunat_codigo', Arr::get($json, 'codigo', ''));
-        $aceptado = filter_var(Arr::get($json, 'aceptado'), FILTER_VALIDATE_BOOLEAN);
-        $tieneObservaciones = ! empty(Arr::get($json, 'observaciones'));
-
-        $estado = match (true) {
-            $aceptado && $tieneObservaciones => EstadoComprobante::Observado,
-            $aceptado => EstadoComprobante::Aceptado,
-            default => EstadoComprobante::Rechazado,
-        };
+        // Gior no manda el código de SUNAT aparte: si el primer error empieza con uno ("2800 - ..."), se rescata
+        $primero = (string) Arr::first(Arr::flatten((array) ($json['errors'] ?? [])), fn ($e) => is_string($e), '');
+        $codigo = preg_match('/^\D{0,15}(\d{4})\b/', $primero, $m) ? $m[1] : null;
 
         return new RespuestaPse(
-            estado: $estado,
-            codigo: $codigo ?: null,
-            mensaje: Arr::get($json, 'sunat_descripcion', Arr::get($json, 'mensaje')),
-            hash: Arr::get($json, 'hash'),
-            enlacePdf: Arr::get($json, 'enlace_pdf'),
-            enlaceXml: Arr::get($json, 'enlace_xml'),
-            enlaceCdr: Arr::get($json, 'enlace_cdr'),
+            estado: EstadoComprobante::Rechazado,
+            codigo: $codigo,
+            mensaje: trim(($json['title'] ?? 'Comprobante rechazado por SUNAT.').' '.$detalle),
+            hash: $hash,
             httpStatus: $status,
             request: $request,
             response: $json,
         );
+    }
+
+    private function aceptado(Comprobante $c, string $archivo, int $status, array $request, array $json, ?string $hash): RespuestaPse
+    {
+        $observaciones = $json['observations'] ?? [];
+        if (is_string($observaciones)) {
+            $observaciones = json_decode($observaciones, true) ?: [];
+        }
+
+        // Si el hash no llegó (se recuperó por consulta de estado), está dentro del XML firmado
+        $hash ??= $this->hashDelXml($json['xml'] ?? null);
+
+        $enlaceXml = $this->guardar($c, $archivo, 'xml', $json['xml'] ?? null);
+        $enlaceCdr = $this->guardar($c, $archivo, 'cdr', $json['cdr'] ?? null);
+
+        return new RespuestaPse(
+            estado: $observaciones ? EstadoComprobante::Observado : EstadoComprobante::Aceptado,
+            codigo: '0',
+            mensaje: $json['message'] ?? null,
+            hash: $hash,
+            enlaceXml: $enlaceXml,
+            enlaceCdr: $enlaceCdr,
+            httpStatus: $status,
+            request: $request,
+            // El XML y el CDR (base64) ya quedan guardados como archivos: no se repiten en el registro
+            response: collect($json)->map(fn ($v, $k) => in_array($k, ['xml', 'cdr'], true) && is_string($v) ? '[base64 guardado como archivo]' : $v)->all(),
+        );
+    }
+
+    private function hashDelXml(?string $base64): ?string
+    {
+        $xml = $base64 ? base64_decode($base64, true) : false;
+
+        return $xml && preg_match('#<(?:\w+:)?DigestValue>\s*([^<\s]+)\s*</#', $xml, $m) ? $m[1] : null;
+    }
+
+    /** Guarda el XML o el CDR (llegan en base64) y devuelve la ruta para descargarlo desde el sistema. */
+    private function guardar(Comprobante $c, string $archivo, string $tipo, ?string $base64): ?string
+    {
+        $contenido = $base64 ? base64_decode($base64, true) : false;
+        if ($contenido === false || $contenido === '') {
+            return null;
+        }
+
+        if (! Storage::disk('local')->put(self::ruta($c, $tipo), $contenido)) {
+            throw new RuntimeException("No se pudo guardar el {$tipo} de {$archivo}.");
+        }
+
+        return route('comprobantes.cpe', ['comprobante' => $c->id, 'tipo' => $tipo], absolute: false);
+    }
+
+    /** Dónde queda el XML o el CDR de un comprobante (disco privado). */
+    public static function ruta(Comprobante $c, string $tipo): string
+    {
+        return "cpe/{$c->empresa_id}/".app(GiorDocumento::class)->nombreArchivo($c).($tipo === 'cdr' ? '-cdr' : '').'.xml';
     }
 }
