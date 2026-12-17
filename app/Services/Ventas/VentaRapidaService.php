@@ -84,7 +84,7 @@ class VentaRapidaService
                 'tipo_afectacion_igv' => $producto->tipo_afectacion_igv,
                 'cantidad' => $cantidad,
                 'orden' => $orden,
-            ] + $this->calculadora->calcularItem($cantidad, $producto->precio_unitario, $producto->tipo_afectacion_igv);
+            ] + $this->calculadora->calcularItem($cantidad, $producto->precioConIgv(), $producto->tipo_afectacion_igv);
         }
 
         $total = BigDecimal::of($this->calculadora->calcularTotales($items)['total']);

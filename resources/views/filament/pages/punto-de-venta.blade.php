@@ -35,7 +35,7 @@
                         @if ($enCarrito)<span class="pos-producto-cant">{{ $enCarrito }}</span>@endif
                         <span class="pos-producto-nombre">{{ $producto->descripcion }}</span>
                         <span class="pos-producto-pie">
-                            <span class="pos-producto-precio">S/ {{ number_format((float) $producto->precio_unitario, 2) }}</span>
+                            <span class="pos-producto-precio">S/ {{ number_format((float) $producto->precioConIgv(), 2) }}</span>
                             @if ($producto->controla_stock)
                                 <span @class(['pos-producto-stock', 'agotado' => $agotado, 'bajo' => ! $agotado && $producto->stockBajo()])>
                                     {{ $agotado ? 'Agotado' : 'Quedan '.\App\Services\Inventario\StockService::fmt($producto->stock) }}

@@ -71,8 +71,8 @@ class PanelTest extends TestCase
 
         $c = Comprobante::latest('id')->first();
         $this->assertSame('B001-00000001', $c->numero);
-        $this->assertSame('179.70', $c->total);
-        $this->assertSame('27.41', $c->igv);
+        $this->assertSame('212.05', $c->total);
+        $this->assertSame('32.35', $c->igv);
         $this->assertSame(EstadoComprobante::Aceptado, $c->estado);
 
         Livewire::test(ViewComprobante::class, ['record' => $c->getRouteKey()])->assertOk()->assertSee('B001-00000001');

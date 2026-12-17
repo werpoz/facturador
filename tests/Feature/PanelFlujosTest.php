@@ -172,7 +172,7 @@ class PanelFlujosTest extends TestCase
     {
         $this->formulario('01', $this->cliente('20100070970'), 'P002', 2)->call('guardarYEmitir');
         $factura = Comprobante::latest('id')->first();
-        $this->assertSame('119.80', $factura->total);
+        $this->assertSame('141.36', $factura->total);
 
         // "Nota de crédito" precarga cliente, serie FC01 e ítems
         $nc = Livewire::withQueryParams(['referencia' => $factura->id])->test(CreateComprobante::class)
@@ -193,7 +193,7 @@ class PanelFlujosTest extends TestCase
         $nota = Comprobante::latest('id')->first();
         $this->assertSame('FC01-00000001', $nota->numero);
         $this->assertSame(EstadoComprobante::Aceptado, $nota->estado);
-        $this->assertSame('119.80', $nota->total);
+        $this->assertSame('141.36', $nota->total);
 
         // Una segunda nota por el total ya no se puede emitir (no queda saldo)
         Livewire::withQueryParams(['referencia' => $factura->id])->test(CreateComprobante::class)

@@ -6,6 +6,8 @@ use App\Enums\TipoAfectacionIgv;
 use App\Enums\TipoMovimientoStock;
 use App\Enums\UnidadMedida;
 use App\Models\Concerns\RegistraBitacora;
+use Brick\Math\BigDecimal;
+use Brick\Math\RoundingMode;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -57,6 +59,39 @@ class Producto extends Model
         return $this->hasMany(MovimientoStock::class);
     }
 
+    /**
+     * El precio del catálogo es SIN IGV. Esto es lo que paga el cliente por unidad: el precio base más el IGV
+     * si la afectación lo paga (exonerado e inafecto se venden al precio base). Es el valor que usa la venta.
+     */
+    public function precioConIgv(): string
+    {
+        return self::sumarIgv((string) $this->precio_unitario, $this->tipo_afectacion_igv);
+    }
+
+    /** Precio base → lo que paga el cliente (el IGV solo se suma si la afectación lo paga). */
+    public static function sumarIgv(string $base, TipoAfectacionIgv $afectacion): string
+    {
+        $valor = BigDecimal::of($base);
+
+        if ($afectacion->pagaIgv()) {
+            $valor = $valor->multipliedBy(BigDecimal::one()->plus(config('facturacion.igv', '0.18')));
+        }
+
+        return (string) $valor->toScale(4, RoundingMode::HalfUp);
+    }
+
+    /** Lo que paga el cliente → precio base. Es la operación inversa de sumarIgv(). */
+    public static function quitarIgv(string $final, TipoAfectacionIgv $afectacion): string
+    {
+        $valor = BigDecimal::of($final);
+
+        if ($afectacion->pagaIgv()) {
+            $valor = $valor->dividedBy(BigDecimal::one()->plus(config('facturacion.igv', '0.18')), 4, RoundingMode::HalfUp);
+        }
+
+        return (string) $valor->toScale(4, RoundingMode::HalfUp);
+    }
+
     public function tieneHistorial(): bool
     {
         return $this->movimientos()->where('tipo', '!=', TipoMovimientoStock::Inicial)->exists()
@@ -75,9 +110,9 @@ class Producto extends Model
     }
 
     protected $fillable = [
-        'empresa_id', 'codigo', 'descripcion', 'unidad_medida',
+        'empresa_id', 'codigo', 'codigo_barras', 'nombre', 'descripcion', 'unidad_medida',
         'precio_unitario', 'tipo_afectacion_igv', 'activo',
-        'controla_stock', 'stock', 'stock_minimo',
+        'controla_stock', 'stock', 'stock_minimo', 'ubicacion',
     ];
 
     protected function casts(): array
@@ -85,7 +120,7 @@ class Producto extends Model
         return [
             'unidad_medida' => UnidadMedida::class,
             'tipo_afectacion_igv' => TipoAfectacionIgv::class,
-            'precio_unitario' => 'decimal:2',
+            'precio_unitario' => 'decimal:4',
             'activo' => 'boolean',
             'controla_stock' => 'boolean',
             'stock' => 'decimal:4',

@@ -63,7 +63,7 @@ class PosTest extends TestCase
 
     public function test_venta_en_efectivo_con_vuelto(): void
     {
-        $mouse = $this->producto('P002');   // S/ 59.90
+        $mouse = $this->producto('P002');   // S/ 59.90 sin IGV → S/ 70.68 con IGV
         $libro = $this->producto('L001');   // S/ 45.00 exonerado
 
         $pos = Livewire::test(PuntoDeVenta::class)
@@ -72,7 +72,7 @@ class PosTest extends TestCase
             ->call('agregar', $mouse->id)   // tocar dos veces = 2 unidades
             ->call('agregar', $libro->id)
             ->assertSet('carrito.p'.$mouse->id.'.cantidad', '2')
-            ->assertSee('164.80')
+            ->assertSee('186.36')
             ->set('recibido', '200')
             ->assertSee('Vuelto')
             ->call('cobrar')
@@ -83,7 +83,7 @@ class PosTest extends TestCase
         $c = Comprobante::sole();
         $this->assertSame(TipoComprobante::Boleta, $c->tipo_comprobante);
         $this->assertSame(EstadoComprobante::Aceptado, $c->estado);
-        $this->assertSame('164.80', $c->total);
+        $this->assertSame('186.36', $c->total);
         $this->assertSame('CLIENTES VARIOS', $c->cliente->razon_social);
         $this->assertSame(auth()->id(), $c->user_id);
         $this->assertCount(2, $c->items);
@@ -93,7 +93,7 @@ class PosTest extends TestCase
 
         $pago = $venta->pagos()->sole();
         $this->assertSame(MedioPago::Efectivo, $pago->medio);
-        $this->assertSame(['164.80', '200.00', '35.20'], [$pago->monto, $pago->recibido, $pago->vuelto]);
+        $this->assertSame(['186.36', '200.00', '13.64'], [$pago->monto, $pago->recibido, $pago->vuelto]);
 
         // "Nueva venta" deja todo limpio para el siguiente cliente
         $pos->call('nuevaVenta')
@@ -114,7 +114,7 @@ class PosTest extends TestCase
 
         $pago = Pago::sole();
         $this->assertSame(MedioPago::Yape, $pago->medio);
-        $this->assertSame('59.90', $pago->monto);
+        $this->assertSame('70.68', $pago->monto);
         $this->assertNull($pago->recibido);
         $this->assertNull($pago->vuelto);
     }
@@ -123,7 +123,7 @@ class PosTest extends TestCase
     {
         Livewire::test(PuntoDeVenta::class)->call('agregar', $this->producto('P002')->id)->call('cobrar');
 
-        $this->assertSame(['59.90', '0.00'], [Pago::sole()->recibido, Pago::sole()->vuelto]);
+        $this->assertSame(['70.68', '0.00'], [Pago::sole()->recibido, Pago::sole()->vuelto]);
     }
 
     // ───────────────────────── Si algo falla, no queda nada a medias ─────────────────────────
@@ -235,11 +235,11 @@ class PosTest extends TestCase
             ->set('carrito.p'.$mouse->id.'.precio', '0.10') // intento de manipular el precio desde el navegador
             ->call('cobrar')
             ->assertNotified('No se pudo registrar la venta') // no se cobra un monto distinto al real
-            ->assertSet('carrito.p'.$mouse->id.'.precio', '59.90') // y el precio vuelve al del catálogo
+            ->assertSet('carrito.p'.$mouse->id.'.precio', '70.68') // y el precio vuelve al del catálogo
             ->call('cobrar')
             ->assertSee('Venta registrada');
 
-        $this->assertSame('59.90', Comprobante::sole()->total);
+        $this->assertSame('70.68', Comprobante::sole()->total);
     }
 
     public function test_el_vendedor_entra_al_pos(): void
@@ -305,7 +305,7 @@ class PosTest extends TestCase
             ->call('incrementar', $clave)
             ->assertSet("carrito.{$clave}.cantidad", '2')
             ->set("carrito.{$clave}.cantidad", '2,5')   // coma decimal, como se escribe en Perú
-            ->assertSee('149.75')
+            ->assertSee('176.70')
             ->call('decrementar', $clave)
             ->assertSet("carrito.{$clave}.cantidad", '1.5')
             ->call('decrementar', $clave)

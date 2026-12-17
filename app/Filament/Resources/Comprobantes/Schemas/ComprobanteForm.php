@@ -212,7 +212,7 @@ class ComprobanteForm
                                             $set('codigo', $producto->codigo);
                                             $set('descripcion', $producto->descripcion);
                                             $set('unidad_medida', $producto->unidad_medida);
-                                            $set('precio_unitario', $producto->precio_unitario);
+                                            $set('precio_unitario', $producto->precioConIgv());
                                             $set('tipo_afectacion_igv', $producto->tipo_afectacion_igv);
                                         }
                                     }),
@@ -328,7 +328,7 @@ class ComprobanteForm
                 'codigo' => $producto->codigo,
                 'descripcion' => $producto->descripcion,
                 'unidad_medida' => $producto->unidad_medida->value,
-                'precio_unitario' => $producto->precio_unitario,
+                'precio_unitario' => $producto->precioConIgv(),
                 'tipo_afectacion_igv' => $producto->tipo_afectacion_igv->value,
             ]);
         }

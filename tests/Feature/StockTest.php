@@ -74,7 +74,7 @@ class StockTest extends TestCase
             $p = $this->producto($codigo);
             $c->items()->create([
                 'producto_id' => $p->id, 'descripcion' => $p->descripcion, 'cantidad' => $cantidad,
-                'precio_unitario' => $p->precio_unitario, 'tipo_afectacion_igv' => $p->tipo_afectacion_igv,
+                'precio_unitario' => $p->precioConIgv(), 'tipo_afectacion_igv' => $p->tipo_afectacion_igv,
                 'valor_unitario' => 0, 'valor_venta' => 0, 'igv' => 0, 'total' => 0,
             ]);
         }

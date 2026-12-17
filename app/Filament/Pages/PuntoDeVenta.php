@@ -85,7 +85,9 @@ class PuntoDeVenta extends Page
         return $this->catalogo()
             ->when($q !== '', fn ($query) => $query->where(fn ($w) => $w
                 ->where('descripcion', 'like', "%{$q}%")
-                ->orWhere('codigo', 'like', "%{$q}%")))
+                ->orWhere('nombre', 'like', "%{$q}%")
+                ->orWhere('codigo', 'like', "%{$q}%")
+                ->orWhere('codigo_barras', 'like', "%{$q}%")))
             ->orderBy('descripcion')
             ->limit(60)
             ->get();
@@ -120,7 +122,7 @@ class PuntoDeVenta extends Page
             'stock' => $producto->controla_stock ? (float) $producto->stock : null,
             'producto_id' => $producto->id,
             'descripcion' => $producto->descripcion,
-            'precio' => number_format((float) $producto->precio_unitario, 2, '.', ''),
+            'precio' => number_format((float) $producto->precioConIgv(), 2, '.', ''),
             'cantidad' => '1',
             'unidad' => $producto->unidad_medida->value,
             'afectacion' => $producto->tipo_afectacion_igv->value,
@@ -135,7 +137,7 @@ class PuntoDeVenta extends Page
             return;
         }
 
-        $producto = $this->catalogo()->where('codigo', $q)->first() ?? $this->productos->first();
+        $producto = $this->catalogo()->where(fn ($w) => $w->where('codigo', $q)->orWhere('codigo_barras', $q))->first() ?? $this->productos->first();
 
         if (! $producto) {
             Notification::make()->warning()->title("No se encontró \"{$q}\"")->send();
@@ -419,7 +421,7 @@ class PuntoDeVenta extends Page
     {
         foreach ($this->carrito as $clave => $linea) {
             if ($p = $this->catalogo()->find($linea['producto_id'])) {
-                $this->carrito[$clave]['precio'] = number_format((float) $p->precio_unitario, 2, '.', '');
+                $this->carrito[$clave]['precio'] = number_format((float) $p->precioConIgv(), 2, '.', '');
                 $this->carrito[$clave]['stock'] = $p->controla_stock ? (float) $p->stock : null;
             }
         }

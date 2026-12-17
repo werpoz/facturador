@@ -472,8 +472,8 @@ class EmisionService
             if (! $p) {
                 return "\"{$item->descripcion}\" no es un producto del catálogo. Tu usuario solo puede vender productos registrados.";
             }
-            if (! BigDecimal::of($item->precio_unitario)->isEqualTo($p->precio_unitario) || $item->tipo_afectacion_igv !== $p->tipo_afectacion_igv) {
-                return "El precio o el IGV de \"{$p->descripcion}\" no coincide con el catálogo (S/ {$p->precio_unitario}). Tu usuario no puede modificarlo.";
+            if (! BigDecimal::of($item->precio_unitario)->isEqualTo($p->precioConIgv()) || $item->tipo_afectacion_igv !== $p->tipo_afectacion_igv) {
+                return "El precio o el IGV de \"{$p->descripcion}\" no coincide con el catálogo (S/ {$p->precioConIgv()} con IGV). Tu usuario no puede modificarlo.";
             }
         }
 

@@ -34,7 +34,7 @@ $borrador = function (TipoComprobante $tipo, string $serie, array $extra = []) u
         'tipo_comprobante' => $tipo, 'serie' => $serie, 'fecha_emision' => today(), 'estado' => EstadoComprobante::Borrador,
     ]);
     $c->items()->create(['producto_id' => $mouse->id, 'descripcion' => $mouse->descripcion, 'cantidad' => 2,
-        'precio_unitario' => $mouse->precio_unitario, 'tipo_afectacion_igv' => '10',
+        'precio_unitario' => $mouse->precioConIgv(), 'tipo_afectacion_igv' => '10',
         'valor_unitario' => 0, 'valor_venta' => 0, 'igv' => 0, 'total' => 0]);
 
     return $c;

@@ -86,7 +86,7 @@ class AuditoriaTest extends TestCase
             $p = $this->producto($l[0]);
             $c->items()->create([
                 'producto_id' => $p->id, 'descripcion' => $p->descripcion, 'unidad_medida' => $p->unidad_medida, 'cantidad' => $l[1],
-                'precio_unitario' => $l[2] ?? $p->precio_unitario, 'tipo_afectacion_igv' => $l[3] ?? $p->tipo_afectacion_igv,
+                'precio_unitario' => $l[2] ?? $p->precioConIgv(), 'tipo_afectacion_igv' => $l[3] ?? $p->tipo_afectacion_igv,
                 'valor_unitario' => 0, 'valor_venta' => 0, 'igv' => 0, 'total' => 0,
             ]);
         }
@@ -303,7 +303,7 @@ class AuditoriaTest extends TestCase
 
         $c = Comprobante::sole();
         $this->assertSame(EstadoComprobante::Aceptado, $c->estado);
-        $this->assertSame('2499.00', $c->total, 'Se facturó al precio del catálogo');
+        $this->assertSame('2948.82', $c->total, 'Se facturó al precio del catálogo (2499.00 + IGV)');
         $this->assertSame('Laptop 15" Core i5', $c->items->first()->descripcion);
 
         // Aunque el borrador llegue por otra vía con el precio cambiado, el servicio lo rechaza
@@ -328,7 +328,7 @@ class AuditoriaTest extends TestCase
 
         // Un servicio por horas sí admite media hora
         $c = $this->vender([['S001', '0.5']]);
-        $this->assertSame('40.00', $c->total);
+        $this->assertSame('47.20', $c->total);
     }
 
     public function test_si_el_precio_cambia_mientras_se_arma_la_venta_no_se_cobra_otro_monto(): void
@@ -342,11 +342,11 @@ class AuditoriaTest extends TestCase
 
         $pos->call('cobrar')
             ->assertNotified('No se pudo registrar la venta')
-            ->assertSee('65.00'); // el POS muestra el precio nuevo para que el cajero lo confirme
+            ->assertSee('76.70'); // el POS muestra el precio nuevo para que el cajero lo confirme
         $this->assertSame(0, Comprobante::count());
 
         $pos->call('cobrar')->assertSee('Venta registrada');
-        $this->assertSame('65.00', Comprobante::sole()->total);
+        $this->assertSame('76.70', Comprobante::sole()->total);
     }
 
     // ───────────────────────── Venta con nota de débito ─────────────────────────

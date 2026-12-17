@@ -61,7 +61,7 @@ class CierreHallazgosTest extends TestCase
             $p = $this->producto($l[0]);
             $c->items()->create([
                 'producto_id' => $p->id, 'descripcion' => $p->descripcion, 'unidad_medida' => $p->unidad_medida, 'cantidad' => $l[1],
-                'precio_unitario' => $p->precio_unitario, 'tipo_afectacion_igv' => $l[2] ?? $p->tipo_afectacion_igv,
+                'precio_unitario' => $p->precioConIgv(), 'tipo_afectacion_igv' => $l[2] ?? $p->tipo_afectacion_igv,
                 'valor_unitario' => 0, 'valor_venta' => 0, 'igv' => 0, 'total' => 0,
             ]);
         }
@@ -88,12 +88,12 @@ class CierreHallazgosTest extends TestCase
 
     public function test_comprobante_con_venta_y_regalo(): void
     {
-        // Vende 2 mouse (S/ 59.90) y regala 1 libro (S/ 45.00, marcado como gratuito gravado)
+        // Vende 2 mouse (S/ 59.90 sin IGV) y regala 1 libro (S/ 45.00, marcado como gratuito gravado)
         $c = $this->svc->emitir($this->borrador([['P002', 2], ['L001', 1, '11']]))->refresh();
 
-        $this->assertSame('101.53', $c->op_gravadas);
-        $this->assertSame('18.27', $c->igv, 'El IGV a pagar es solo el de lo vendido');
-        $this->assertSame('119.80', $c->total, 'El total a pagar no incluye el regalo');
+        $this->assertSame('119.80', $c->op_gravadas);
+        $this->assertSame('21.56', $c->igv, 'El IGV a pagar es solo el de lo vendido');
+        $this->assertSame('141.36', $c->total, 'El total a pagar no incluye el regalo');
         $this->assertSame('38.14', $c->op_gratuitas);
         $this->assertSame('6.86', $c->igv_gratuitas);
 
@@ -107,13 +107,13 @@ class CierreHallazgosTest extends TestCase
         $this->assertSame(['0.0000', '38.1355932203'], [$itemGratis['precio_unitario'], $itemGratis['valor_referencial']]);
         $this->assertSame('6.86', $payload['totales']['igv_gratuitas']);
         $this->assertSame('TRANSFERENCIA GRATUITA DE UN BIEN Y/O SERVICIO PRESTADO GRATUITAMENTE', $payload['leyendas']['1002']);
-        $this->assertSame('SON: CIENTO DIECINUEVE CON 80/100 SOLES', $payload['leyendas']['1000']);
+        $this->assertSame('SON: CIENTO CUARENTA Y UNO CON 36/100 SOLES', $payload['leyendas']['1000']);
 
         // Y lo que se imprime
         $this->get(route('comprobantes.imprimir', $c))
             ->assertSee('TRANSFERENCIA GRATUITA')
             ->assertSee('Op. gratuitas')
-            ->assertSee('119.80');
+            ->assertSee('141.36');
 
         // Un comprobante sin regalos no lleva esa leyenda
         $normal = $this->svc->emitir($this->borrador([['P002', 1]]))->refresh();
@@ -182,7 +182,7 @@ class CierreHallazgosTest extends TestCase
         $borrador->items()->where('descripcion', 'like', 'Libro%')->first()->delete();
         $laptop = $this->producto('P001');
         $borrador->items()->create([
-            'producto_id' => $laptop->id, 'descripcion' => $laptop->descripcion, 'cantidad' => 1, 'precio_unitario' => $laptop->precio_unitario,
+            'producto_id' => $laptop->id, 'descripcion' => $laptop->descripcion, 'cantidad' => 1, 'precio_unitario' => $laptop->precioConIgv(),
             'tipo_afectacion_igv' => '10', 'valor_unitario' => 0, 'valor_venta' => 0, 'igv' => 0, 'total' => 0,
         ]);
 

@@ -246,7 +246,7 @@ class ControlesTest extends TestCase
         $borrador->items()->delete();
         $borrador->items()->create([
             'producto_id' => $mouse->id, 'descripcion' => $mouse->descripcion, 'cantidad' => 1,
-            'precio_unitario' => $mouse->precio_unitario, 'tipo_afectacion_igv' => '10',
+            'precio_unitario' => $mouse->precioConIgv(), 'tipo_afectacion_igv' => '10',
             'valor_unitario' => 0, 'valor_venta' => 0, 'igv' => 0, 'total' => 0,
         ]);
         $boleta = $this->svc->emitir($borrador)->refresh();
