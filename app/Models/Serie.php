@@ -63,7 +63,8 @@ class Serie extends Model
 
     public function tieneComprobantes(): bool
     {
-        return Comprobante::query()->where('serie_id', $this->id)->exists();
+        return Comprobante::query()->where('serie_id', $this->id)->exists()
+            || GuiaRemision::query()->where('serie_id', $this->id)->exists();
     }
 
     /**

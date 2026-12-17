@@ -2,11 +2,13 @@
 
 namespace App\Services\Facturacion\Gior;
 
+use App\Enums\ModalidadTraslado;
 use App\Enums\TipoAfectacionIgv;
 use App\Enums\TipoComprobante;
 use App\Models\Comprobante;
 use App\Models\ComprobanteItem;
 use App\Models\ComunicacionBaja;
+use App\Models\GuiaRemision;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
 
@@ -23,6 +25,75 @@ class GiorDocumento
         'INA' => ['codigo' => '9998', 'nombre' => 'INA', 'internacional' => 'FRE'],
         'GRA' => ['codigo' => '9996', 'nombre' => 'GRA', 'internacional' => 'FRE'],
     ];
+
+    /** Nombre del archivo de una guía: RUC-09-T001-00000001 (con el número de 8 dígitos, como en los comprobantes). */
+    public function nombreArchivoGuia(GuiaRemision $g): string
+    {
+        return implode('-', [$g->empresa->ruc, '09', $g->serie, str_pad((string) (int) $g->correlativo, 8, '0', STR_PAD_LEFT)]);
+    }
+
+    /** JSON de la guía de remisión remitente en el formato de Gior (ejemplo "Guia Remitente Simple"). */
+    public function construirGuia(GuiaRemision $g): array
+    {
+        $g->loadMissing(['empresa', 'items']);
+        $e = $g->empresa;
+        $emitido = $g->emitido_at ?? now();
+
+        $doc = [
+            'numeracion' => $g->serie.'-'.str_pad((string) (int) $g->correlativo, 8, '0', STR_PAD_LEFT),
+            'fecha_emision' => $g->fecha_emision->format('Y-m-d'),
+            'hora_emision' => $emitido->format('H:i:s'),
+            'numero_ruc_remitente' => $e->ruc,
+            'denominacion_remitente' => $e->razon_social,
+            'direccion_remitente' => $e->direccion,
+            'urbanizacion_remitente' => '-',
+            'provincia_remitente' => $e->provincia,
+            'ubigeo_remitente' => $e->ubigeo,
+            'departamento_remitente' => $e->departamento,
+            'distrito_remitente' => $e->distrito,
+            'tipo_documento_identidad_destinatario' => $g->destinatario_tipo_documento,
+            'numero_documento_identidad_destinatario' => $g->destinatario_numero_documento,
+            'denominacion_destinatario' => $g->destinatario_razon_social,
+            'motivo_traslado' => $g->motivo->value,
+            'peso_bruto_total_carga' => number_format((float) $g->peso_bruto, 3, '.', ''),
+            'unidad_medida_peso_bruto_total_carga' => $g->unidad_peso,
+            'modalidad_traslado' => $g->modalidad->value,
+            'fecha_inicio_traslado' => $g->fecha_inicio_traslado->format('Y-m-d'),
+            'ubigeo_punto_partida' => $g->partida_ubigeo,
+            'direccion_punto_partida' => $g->partida_direccion,
+            'ubigeo_punto_llegada' => $g->llegada_ubigeo,
+            'direccion_punto_llegada' => $g->llegada_direccion,
+        ];
+
+        if ($g->motivo->pideDescripcion()) {
+            $doc['descripcion_motivo_traslado'] = $g->motivo_descripcion;
+        }
+
+        if ($g->modalidad === ModalidadTraslado::Privado) {
+            $doc += [
+                'numero_placa_vehiculo_principal' => $g->vehiculo_placa,
+                'tipo_documento_identidad_conductor_principal' => $g->conductor_tipo_documento,
+                'numero_documento_identidad_conductor_principal' => $g->conductor_numero_documento,
+                'nombres_conductor_principal' => $g->conductor_nombres,
+                'apellidos_conductor_principal' => $g->conductor_apellidos,
+                'numero_licencia_conducir_conductor_principal' => $g->conductor_licencia,
+            ];
+        } else {
+            $doc += [
+                'numero_ruc_transportista' => $g->transportista_ruc,
+                'denominacion_transportista' => $g->transportista_razon_social,
+            ];
+        }
+
+        $doc['items'] = $g->items->map(fn ($i) => array_filter([
+            'cantidad' => rtrim(rtrim(number_format((float) $i->cantidad, 3, '.', ''), '0'), '.'),
+            'unidad_medida' => $i->unidad_medida,
+            'descripcion' => $i->descripcion,
+            'codigo' => $i->codigo,
+        ], fn ($v) => $v !== null && $v !== ''))->values()->all();
+
+        return $doc;
+    }
 
     /** Nombre del archivo de una comunicación de baja: RUC-RA-AAAAMMDD-NNNNN. */
     public function nombreArchivoBaja(ComunicacionBaja $b): string

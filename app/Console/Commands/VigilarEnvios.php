@@ -8,8 +8,10 @@ use App\Enums\RolEmpresa;
 use App\Filament\Resources\Comprobantes\ComprobanteResource;
 use App\Jobs\EnviarBajaJob;
 use App\Jobs\EnviarComprobanteJob;
+use App\Jobs\EnviarGuiaJob;
 use App\Models\Comprobante;
 use App\Models\ComunicacionBaja;
+use App\Models\GuiaRemision;
 use App\Models\User;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
@@ -61,7 +63,19 @@ class VigilarEnvios extends Command
                 $bajas++;
             });
 
-        $this->info("Reencolados: {$reencolados} · Alertas enviadas: {$alertas} · Bajas retomadas: {$bajas}");
+        // Guías de remisión que se quedaron esperando
+        $guias = 0;
+        GuiaRemision::query()
+            ->whereNotNull('correlativo')
+            ->whereNull('revision_at')
+            ->whereIn('estado', [EstadoComprobante::Pendiente, EstadoComprobante::Error])
+            ->where('updated_at', '<=', now()->subMinutes(5))
+            ->each(function (GuiaRemision $g) use (&$guias) {
+                EnviarGuiaJob::dispatch($g->id);
+                $guias++;
+            });
+
+        $this->info("Reencolados: {$reencolados} · Alertas enviadas: {$alertas} · Bajas retomadas: {$bajas} · Guías retomadas: {$guias}");
 
         return self::SUCCESS;
     }

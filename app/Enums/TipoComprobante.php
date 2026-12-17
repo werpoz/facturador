@@ -11,6 +11,7 @@ enum TipoComprobante: string implements HasLabel
     case Boleta = '03';
     case NotaCredito = '07';
     case NotaDebito = '08';
+    case Guia = '09';
 
     public function getLabel(): string
     {
@@ -19,6 +20,7 @@ enum TipoComprobante: string implements HasLabel
             self::Boleta => 'Boleta de venta',
             self::NotaCredito => 'Nota de crédito',
             self::NotaDebito => 'Nota de débito',
+            self::Guia => 'Guía de remisión remitente',
         };
     }
 
@@ -29,7 +31,14 @@ enum TipoComprobante: string implements HasLabel
             self::Factura => ['F'],
             self::Boleta => ['B'],
             self::NotaCredito, self::NotaDebito => ['F', 'B'],
+            self::Guia => ['T'],
         };
+    }
+
+    /** Los tipos que se venden y suman a los totales; la guía solo acompaña el traslado de los bienes. */
+    public function esDeVenta(): bool
+    {
+        return $this !== self::Guia;
     }
 
     public function esNota(): bool

@@ -1,0 +1,257 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\EstadoComprobante;
+use App\Enums\ModalidadTraslado;
+use App\Enums\MotivoTraslado;
+use App\Enums\TipoComprobante;
+use App\Jobs\EnviarGuiaJob;
+use App\Models\Empresa;
+use App\Models\GuiaRemision;
+use App\Models\User;
+use App\Services\Facturacion\Gior\GiorDocumento;
+use App\Services\Facturacion\GuiaService;
+use Database\Seeders\DatabaseSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Factory;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Validation\ValidationException;
+use RuntimeException;
+use Tests\TestCase;
+
+/** Guía de remisión remitente (tipo 09). */
+class GuiaRemisionTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private Empresa $empresa;
+
+    private GuiaService $guias;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(DatabaseSeeder::class);
+        $this->empresa = Empresa::first();
+        $this->guias = app(GuiaService::class);
+        $this->actingAs(User::where('email', 'admin@demo.pe')->firstOrFail());
+        $this->empresa->series()->create(['tipo_comprobante' => TipoComprobante::Guia, 'serie' => 'T001']);
+    }
+
+    private function borrador(array $extra = []): GuiaRemision
+    {
+        $g = $this->empresa->guiasRemision()->create($extra + [
+            'serie_id' => $this->empresa->series()->where('serie', 'T001')->value('id'),
+            'user_id' => auth()->id(), 'serie' => 'T001',
+            'fecha_emision' => today(), 'fecha_inicio_traslado' => today(), 'estado' => EstadoComprobante::Borrador,
+            'motivo' => MotivoTraslado::Venta, 'modalidad' => ModalidadTraslado::Privado,
+            'peso_bruto' => 12.5, 'unidad_peso' => 'KGM',
+            'destinatario_tipo_documento' => '6', 'destinatario_numero_documento' => '20100070970', 'destinatario_razon_social' => 'CLIENTE SAC',
+            'vehiculo_placa' => 'F1D800', 'conductor_tipo_documento' => '1', 'conductor_numero_documento' => '12345678',
+            'conductor_nombres' => 'JUAN', 'conductor_apellidos' => 'PEREZ LOPEZ', 'conductor_licencia' => 'Q12345678',
+            'partida_ubigeo' => '150101', 'partida_direccion' => 'AV. LIMA 123', 'llegada_ubigeo' => '040101', 'llegada_direccion' => 'AV. AREQUIPA 456',
+        ]);
+        $g->items()->create(['codigo' => 'P002', 'descripcion' => 'MOUSE', 'unidad_medida' => 'NIU', 'cantidad' => 2]);
+
+        return $g;
+    }
+
+    public function test_emitir_numera_la_guia_y_la_manda_a_la_cola(): void
+    {
+        Queue::fake();
+        $g = $this->guias->emitir($this->borrador());
+
+        $this->assertSame(1, $g->correlativo);
+        $this->assertSame('T001-00000001', $g->numero);
+        $this->assertSame(EstadoComprobante::Pendiente, $g->estado);
+        Queue::assertPushed(EnviarGuiaJob::class);
+    }
+
+    public function test_con_el_simulador_se_acepta_y_queda_registrada(): void
+    {
+        Queue::fake();
+        $g = $this->guias->emitir($this->borrador());
+
+        $this->assertTrue($this->guias->procesar($g));
+
+        $this->assertSame(EstadoComprobante::Aceptado, $g->refresh()->estado);
+        $this->assertNotNull($g->hash);
+    }
+
+    public function test_una_guia_emitida_ya_no_se_modifica_ni_se_borra(): void
+    {
+        Queue::fake();
+        $g = $this->guias->emitir($this->borrador());
+
+        $this->expectException(\LogicException::class);
+        $g->update(['peso_bruto' => 99]);
+    }
+
+    public function test_no_se_borra_una_guia_emitida(): void
+    {
+        Queue::fake();
+        $g = $this->guias->emitir($this->borrador());
+
+        $this->expectException(\LogicException::class);
+        $g->delete();
+    }
+
+    public function test_el_numero_de_la_serie_no_salta_entre_guias(): void
+    {
+        Queue::fake();
+        $a = $this->guias->emitir($this->borrador());
+        $b = $this->guias->emitir($this->borrador());
+
+        $this->assertSame([1, 2], [$a->correlativo, $b->correlativo]);
+    }
+
+    public function test_el_transporte_privado_pide_vehiculo_y_conductor(): void
+    {
+        $g = $this->borrador(['vehiculo_placa' => null, 'conductor_licencia' => null]);
+
+        try {
+            $this->guias->emitir($g);
+            $this->fail('Debió rechazarla');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('vehiculo_placa', $e->errors());
+            $this->assertArrayHasKey('conductor_licencia', $e->errors());
+        }
+        $this->assertNull($g->refresh()->correlativo, 'No se gasta número si no valida');
+    }
+
+    public function test_el_transporte_publico_pide_el_ruc_del_transportista(): void
+    {
+        $g = $this->borrador(['modalidad' => ModalidadTraslado::Publico, 'vehiculo_placa' => null]);
+
+        $this->expectException(ValidationException::class);
+        $this->guias->emitir($g);
+    }
+
+    public function test_el_motivo_otros_pide_descripcion(): void
+    {
+        $g = $this->borrador(['motivo' => MotivoTraslado::Otros]);
+
+        try {
+            $this->guias->emitir($g);
+            $this->fail('Debió rechazarla');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('motivo_descripcion', $e->errors());
+        }
+    }
+
+    public function test_valida_destinatario_ubigeos_y_fechas(): void
+    {
+        $g = $this->borrador([
+            'destinatario_numero_documento' => '123', 'partida_ubigeo' => '15', 'fecha_inicio_traslado' => today()->subDay(),
+        ]);
+
+        try {
+            $this->guias->emitir($g);
+            $this->fail('Debió rechazarla');
+        } catch (ValidationException $e) {
+            $this->assertEqualsCanonicalizing(['destinatario_numero_documento', 'partida_ubigeo', 'fecha_inicio_traslado'], array_keys($e->errors()));
+        }
+    }
+
+    public function test_el_json_de_gior_lleva_los_datos_de_la_guia(): void
+    {
+        Queue::fake();
+        $g = $this->guias->emitir($this->borrador());
+
+        $json = app(GiorDocumento::class)->construirGuia($g->load('empresa'));
+
+        $this->assertSame('T001-00000001', $json['numeracion']);
+        $this->assertSame($this->empresa->ruc, $json['numero_ruc_remitente']);
+        $this->assertSame('01', $json['motivo_traslado']);
+        $this->assertSame('02', $json['modalidad_traslado']);
+        $this->assertSame('12.500', $json['peso_bruto_total_carga']);
+        $this->assertSame('F1D800', $json['numero_placa_vehiculo_principal']);
+        $this->assertSame('040101', $json['ubigeo_punto_llegada']);
+        $this->assertSame([['cantidad' => '2', 'unidad_medida' => 'NIU', 'descripcion' => 'MOUSE', 'codigo' => 'P002']], $json['items']);
+        $this->assertArrayNotHasKey('numero_ruc_transportista', $json);
+        $this->assertSame($this->empresa->ruc.'-09-T001-00000001', app(GiorDocumento::class)->nombreArchivoGuia($g));
+    }
+
+    public function test_con_gior_se_firma_se_envia_y_luego_se_consulta(): void
+    {
+        $this->conectarGiorDePrueba($this->empresa);
+        Queue::fake();
+        $g = $this->guias->emitir($this->borrador());
+
+        Http::swap(new Factory);
+        Http::fake([
+            'pse.test/api/cpe/sign' => $this->giorFirma('HASHGUIA=='),
+            'pse.test/api/cpe/send' => Http::response(['message' => 'La guía fue enviada. Pendiente de consulta.'], 202),
+            'pse.test/api/cpe/*/status' => Http::response(['message' => 'La guía fue aceptada.', 'document_status' => 1]),
+        ]);
+
+        $this->assertFalse($this->guias->procesar($g), 'Primero queda esperando la respuesta de SUNAT');
+        $this->assertSame(EstadoComprobante::Pendiente, $g->refresh()->estado);
+        $this->assertTrue($this->guias->procesar($g));
+
+        $this->assertSame(EstadoComprobante::Aceptado, $g->refresh()->estado);
+        $this->assertSame('HASHGUIA==', $g->hash);
+        Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/status') && str_contains($r->url(), $this->empresa->ruc.'-09-T001-00000001'));
+    }
+
+    public function test_un_rechazo_de_sunat_deja_la_guia_rechazada(): void
+    {
+        $this->conectarGiorDePrueba($this->empresa);
+        Queue::fake();
+        $g = $this->guias->emitir($this->borrador());
+
+        Http::swap(new Factory);
+        Http::fake([
+            'pse.test/api/cpe/sign' => $this->giorFirma(),
+            'pse.test/api/cpe/send' => Http::response(['title' => 'Rechazada', 'is_rejected' => true, 'errors' => ['4000 - Ubigeo inválido']], 400),
+        ]);
+
+        $this->assertTrue($this->guias->procesar($g));
+        $this->assertSame(EstadoComprobante::Rechazado, $g->refresh()->estado);
+        $this->assertStringContainsString('Ubigeo inválido', $g->sunat_mensaje);
+    }
+
+    public function test_si_sunat_no_responde_se_reintenta_y_no_se_da_por_rechazada(): void
+    {
+        $this->conectarGiorDePrueba($this->empresa);
+        Queue::fake();
+        $g = $this->guias->emitir($this->borrador());
+
+        Http::swap(new Factory);
+        Http::fake([
+            'pse.test/api/cpe/sign' => $this->giorFirma(),
+            'pse.test/api/cpe/send' => Http::response(['status' => 502, 'title' => 'Respuesta inválida', 'errors' => ['sunat no disponible']], 502),
+        ]);
+
+        try {
+            $this->guias->procesar($g);
+            $this->fail('Debió lanzar para que la cola reintente');
+        } catch (RuntimeException) {
+        }
+        $this->assertSame(EstadoComprobante::Error, $g->refresh()->estado);
+        $this->assertNull($g->revision_at);
+    }
+
+    public function test_tras_demasiados_intentos_pasa_a_revision_y_se_puede_reintentar(): void
+    {
+        $this->conectarGiorDePrueba($this->empresa);
+        Queue::fake();
+        $g = $this->guias->emitir($this->borrador());
+        $g->update(['intentos_envio' => GuiaService::MAX_INTENTOS - 1]);
+
+        Http::swap(new Factory);
+        Http::fake(['pse.test/api/cpe/sign' => Http::response([], 503)]);
+
+        $this->assertTrue($this->guias->procesar($g));
+        $this->assertNotNull($g->refresh()->revision_at);
+        $this->assertSame(EstadoComprobante::Error, $g->estado);
+
+        $this->guias->emitir($g); // "Reintentar"
+        $this->assertNull($g->refresh()->revision_at);
+        $this->assertSame(EstadoComprobante::Pendiente, $g->estado);
+        $this->assertSame(1, $g->correlativo, 'Reintentar conserva el mismo número');
+    }
+}

@@ -5,6 +5,7 @@ namespace App\Services\Facturacion;
 use App\Enums\RolEmpresa;
 use App\Filament\Resources\Comprobantes\ComprobanteResource;
 use App\Models\Comprobante;
+use App\Models\GuiaRemision;
 use App\Models\User;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
@@ -14,7 +15,7 @@ use Illuminate\Support\Collection;
 class AvisoComprobante
 {
     /** Quien lo emitió y los administradores de la empresa, sin repetir. */
-    public static function destinatarios(Comprobante $c): Collection
+    public static function destinatarios(Comprobante|GuiaRemision $c): Collection
     {
         $admins = User::query()
             ->whereHas('empresas', fn ($q) => $q->whereKey($c->empresa_id)->where('empresa_user.rol', RolEmpresa::Admin->value))
@@ -40,5 +41,18 @@ class AvisoComprobante
 
         // Se guarda de inmediato (sin pasar por la cola): si la cola está caída, el aviso igual llega
         self::destinatarios($c)->each->notifyNow($aviso);
+    }
+
+    /** Aviso sobre una guía de remisión (el enlace a su pantalla se agrega cuando existe el recurso). */
+    public static function enviarGuia(GuiaRemision $g, string $titulo, string $cuerpo, string $color = 'danger'): void
+    {
+        $aviso = Notification::make()
+            ->title($titulo)
+            ->body($cuerpo)
+            ->icon($color === 'success' ? 'heroicon-o-check-circle' : 'heroicon-o-exclamation-triangle')
+            ->color($color)
+            ->toDatabase();
+
+        self::destinatarios($g)->each->notifyNow($aviso);
     }
 }

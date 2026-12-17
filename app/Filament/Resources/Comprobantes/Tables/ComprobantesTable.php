@@ -74,7 +74,7 @@ class ComprobantesTable
             ->defaultSort('id', 'desc')
             ->filters([
                 SelectFilter::make('estado')->options(EstadoComprobante::class)->multiple(),
-                SelectFilter::make('tipo_comprobante')->label('Tipo')->options(TipoComprobante::class),
+                SelectFilter::make('tipo_comprobante')->label('Tipo')->options(collect(TipoComprobante::cases())->filter->esDeVenta()->mapWithKeys(fn (TipoComprobante $t) => [$t->value => $t->getLabel()])),
                 Filter::make('fecha')
                     ->schema([
                         DatePicker::make('desde'),

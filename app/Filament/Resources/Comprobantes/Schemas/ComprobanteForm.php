@@ -46,6 +46,7 @@ class ComprobanteForm
                         ToggleButtons::make('tipo_comprobante')
                             ->label('Tipo')
                             ->options(fn () => collect(TipoComprobante::cases())
+                                ->filter(fn (TipoComprobante $t) => $t->esDeVenta())
                                 ->reject(fn (TipoComprobante $t) => $t === TipoComprobante::Factura && ! Filament::getTenant()?->permiteFacturas())
                                 ->reject(fn (TipoComprobante $t) => $t->esNota() && ! Permisos::puede(Permiso::EmitirNotas))
                                 ->mapWithKeys(fn (TipoComprobante $t) => [$t->value => $t->getLabel()]))

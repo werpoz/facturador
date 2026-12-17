@@ -8,12 +8,15 @@ use App\Exceptions\DocumentoNoVerificable;
 use App\Models\Comprobante;
 use App\Models\ComunicacionBaja;
 use App\Models\Empresa;
+use App\Models\GuiaRemision;
 use App\Services\Facturacion\AnulaComprobantes;
+use App\Services\Facturacion\EmiteGuias;
 use App\Services\Facturacion\Gior\GiorCliente;
 use App\Services\Facturacion\Gior\GiorDocumento;
 use App\Services\Facturacion\Gior\GiorException;
 use App\Services\Facturacion\PseProvider;
 use App\Services\Facturacion\RespuestaBaja;
+use App\Services\Facturacion\RespuestaGuia;
 use App\Services\Facturacion\RespuestaPse;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Arr;
@@ -32,7 +35,7 @@ use RuntimeException;
  * caída, datos inválidos, respuesta que no es JSON) es un problema por resolver: se lanza excepción,
  * queda en "Error" y se reintenta con el mismo número.
  */
-class GiorProvider implements AnulaComprobantes, PseProvider
+class GiorProvider implements AnulaComprobantes, EmiteGuias, PseProvider
 {
     public function __construct(private GiorDocumento $documento, private GiorCliente $cliente) {}
 
@@ -109,6 +112,67 @@ class GiorProvider implements AnulaComprobantes, PseProvider
             0, 5 => new RespuestaBaja(EstadoBaja::Rechazada, $detalle ?: 'La baja fue rechazada.', true, $r->status()),
             default => new RespuestaBaja(EstadoBaja::Pendiente, $datos['message'] ?? 'Sigue en proceso en SUNAT.', true, $r->status()),
         };
+    }
+
+    public function enviarGuia(GuiaRemision $guia): RespuestaGuia
+    {
+        $empresa = $guia->empresa;
+        $archivo = $this->documento->nombreArchivoGuia($guia);
+
+        $firma = $this->llamar($empresa, 'post', '/api/cpe/sign', [
+            'file_name' => $archivo,
+            'file_content' => base64_encode(json_encode($this->documento->construirGuia($guia), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)),
+        ]);
+        if (! $firma->successful() || blank($firma->json('xml'))) {
+            return $this->falloDeGuia($firma);
+        }
+        $hash = $firma->json('hash_code');
+
+        $envio = $this->llamar($empresa, 'post', '/api/cpe/send', ['file_name' => $archivo, 'file_content' => $firma->json('xml')]);
+        if (! $envio->successful()) {
+            return $this->falloDeGuia($envio, $hash);
+        }
+
+        // SUNAT procesa las guías aparte: el resultado (CDR) se consulta después
+        return new RespuestaGuia(EstadoComprobante::Pendiente, $envio->json('message'), $hash, enviada: true, httpStatus: $envio->status());
+    }
+
+    public function consultarGuia(GuiaRemision $guia): RespuestaGuia
+    {
+        $archivo = $this->documento->nombreArchivoGuia($guia);
+        $r = $this->llamar($guia->empresa, 'get', "/api/cpe/{$archivo}/status");
+        $datos = $r->json();
+
+        if (! $r->successful() || ! is_array($datos)) {
+            throw GiorException::desdeRespuesta($r->status(), $datos, $r->body());
+        }
+
+        $detalle = trim(($datos['message'] ?? '').' '.($datos['error_detail'] ?? ''));
+
+        return match ($datos['document_status'] ?? null) {
+            1 => new RespuestaGuia(EstadoComprobante::Aceptado, $datos['message'] ?? 'Guía aceptada.', null, true, $r->status(), '0'),
+            0 => new RespuestaGuia(EstadoComprobante::Rechazado, $detalle ?: 'La guía fue rechazada.', null, true, $r->status()),
+            // 5 (error) también es lo que devuelve SUNAT cuando su servicio no responde: se vuelve a intentar
+            default => new RespuestaGuia(EstadoComprobante::Pendiente, $detalle ?: 'Sigue en proceso en SUNAT.', null, true, $r->status()),
+        };
+    }
+
+    /** Un paso de la guía no salió: rechazo definitivo, ya registrada con otro contenido, o falla que se reintenta. */
+    private function falloDeGuia(Response $r, ?string $hash = null): RespuestaGuia
+    {
+        $json = $r->json();
+
+        if (is_array($json) && ($json['is_rejected'] ?? false) === true) {
+            $detalle = implode(' ', array_filter(Arr::flatten((array) ($json['errors'] ?? [])), 'is_scalar'));
+
+            return new RespuestaGuia(EstadoComprobante::Rechazado, trim(($json['title'] ?? 'Guía rechazada.').' '.$detalle), $hash, true, $r->status());
+        }
+
+        if (! $r->serverError() && preg_match('/ya (ha sido|fue) (informado|registrado)/iu', json_encode($json, JSON_UNESCAPED_UNICODE) ?: '')) {
+            throw new DocumentoNoVerificable('El proveedor ya tiene registrado ese número de guía y no se puede comprobar que sea esta guía. Revísala en su panel.');
+        }
+
+        throw GiorException::desdeRespuesta($r->status(), $json, $r->body());
     }
 
     /** Un paso de la baja no salió: rechazo definitivo, ya enviada antes, o falla que se reintenta. */

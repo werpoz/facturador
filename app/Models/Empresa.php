@@ -145,4 +145,9 @@ class Empresa extends Model implements HasName
     {
         return $this->hasMany(Comprobante::class);
     }
+
+    public function guiasRemision(): HasMany
+    {
+        return $this->hasMany(GuiaRemision::class);
+    }
 }
