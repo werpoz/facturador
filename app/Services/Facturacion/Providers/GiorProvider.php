@@ -122,8 +122,10 @@ class GiorProvider implements AnulaComprobantes, PseProvider
             return new RespuestaBaja(EstadoBaja::Rechazada, trim(($json['title'] ?? 'Baja rechazada.').' '.$detalle), true, $r->status());
         }
 
+        // Un identificador que el proveedor ya tiene registrado no se puede comprobar que sea el nuestro (su
+        // consulta de estado no devuelve el XML): darlo por enviado podría anular un comprobante con la respuesta de otro.
         if (! $r->serverError() && preg_match('/ya (ha sido|fue) (informado|registrado)/iu', json_encode($json, JSON_UNESCAPED_UNICODE) ?: '')) {
-            return new RespuestaBaja(EstadoBaja::Pendiente, 'Ya estaba enviada: se consulta su estado.', enviada: true, httpStatus: $r->status());
+            throw new DocumentoNoVerificable('El proveedor ya tiene registrado ese identificador y no se puede comprobar que sea esta comunicación. Revísala en su panel; si no es tuya, vuelve a pedirla.');
         }
 
         throw GiorException::desdeRespuesta($r->status(), $json, $r->body());

@@ -6,6 +6,7 @@ use App\Enums\EstadoBaja;
 use App\Enums\EstadoComprobante;
 use App\Enums\Permiso;
 use App\Enums\TipoComprobante;
+use App\Exceptions\DocumentoNoVerificable;
 use App\Jobs\EnviarBajaJob;
 use App\Models\Bitacora;
 use App\Models\Comprobante;
@@ -16,8 +17,9 @@ use Illuminate\Validation\ValidationException;
 use Throwable;
 
 /**
- * Comunicación de baja: anula ante SUNAT una factura, o una nota de crédito/débito de una factura.
- * (Las boletas no se dan de baja: se anulan con el resumen diario.)
+ * Anula ante SUNAT un comprobante ya aceptado:
+ *  - facturas y sus notas: comunicación de baja (RA);
+ *  - boletas: resumen diario (RC) que lleva SOLO esa boleta con estado "anulado", no el resumen del día.
  *
  * SUNAT responde las bajas de forma diferida: se envía una vez y luego se consulta hasta que contesta.
  */
@@ -41,13 +43,20 @@ class BajaService
 
         return match (true) {
             $c->correlativo === null => 'Todavía no se emitió.',
-            ! $esDeFactura => 'Las boletas no se dan de baja: se anulan con el resumen diario.',
+            $c->tipo_comprobante->esNota() && ! $esDeFactura => 'Las notas de boletas todavía no se pueden anular desde aquí.',
+            ! $esDeFactura && $c->tipo_comprobante !== TipoComprobante::Boleta => 'Este tipo de comprobante no admite baja.',
             ! in_array($c->estado, [EstadoComprobante::Aceptado, EstadoComprobante::Observado], true) => 'Solo se puede dar de baja un comprobante aceptado por SUNAT.',
             $c->fecha_emision->diffInDays(today(), true) > self::PLAZO_DIAS => 'Pasaron más de '.self::PLAZO_DIAS.' días desde su emisión: ya no se puede dar de baja. Emite una nota de crédito.',
             $this->bajaActiva($c) !== null => 'Ya tiene una comunicación de baja en curso o aceptada.',
             $this->tieneNotasVigentes($c) => 'Tiene notas de crédito o débito emitidas: la baja las dejaría sin documento al que referirse.',
             default => null,
         };
+    }
+
+    /** Facturas y sus notas van por comunicación de baja; las boletas, por un resumen diario que solo lleva esa boleta. */
+    public static function tipoPara(Comprobante $c): string
+    {
+        return $c->tipo_comprobante === TipoComprobante::Boleta ? ComunicacionBaja::TIPO_RESUMEN : ComunicacionBaja::TIPO_BAJA;
     }
 
     public function bajaActiva(Comprobante $c): ?ComunicacionBaja
@@ -85,13 +94,15 @@ class BajaService
             }
 
             $hoy = today();
-            $secuencia = ComunicacionBaja::query()->where('empresa_id', $c->empresa_id)->whereDate('fecha_generacion', $hoy)->count() + 1;
+            $tipo = self::tipoPara($c);
+            $secuencia = ComunicacionBaja::query()->where('empresa_id', $c->empresa_id)->where('tipo', $tipo)->whereDate('fecha_generacion', $hoy)->count() + 1;
 
             return ComunicacionBaja::create([
                 'empresa_id' => $c->empresa_id,
                 'comprobante_id' => $c->id,
+                'tipo' => $tipo,
                 'user_id' => $userId,
-                'identificador' => sprintf('RA-%s-%05d', $hoy->format('Ymd'), $secuencia),
+                'identificador' => sprintf('%s-%s-%05d', $tipo === ComunicacionBaja::TIPO_RESUMEN ? 'RC' : 'RA', $hoy->format('Ymd'), $secuencia),
                 'fecha_generacion' => $hoy,
                 'motivo' => $motivo,
                 'estado' => EstadoBaja::Pendiente,
@@ -129,11 +140,14 @@ class BajaService
 
         try {
             $respuesta = $baja->enviado_at ? $provider->consultarBaja($baja) : $provider->solicitarBaja($baja);
+        } catch (DocumentoNoVerificable $e) {
+            // Reintentar no lo arregla: se corta y, si hace falta, se vuelve a pedir con otro identificador
+            return $this->terminar($baja, EstadoBaja::Rechazada, $e->getMessage());
         } catch (Throwable $e) {
             $baja->update(['estado' => EstadoBaja::Error, 'sunat_mensaje' => mb_substr('Error de comunicación: '.$e->getMessage(), 0, 1000)]);
 
             if ($baja->intentos >= self::MAX_INTENTOS) {
-                return $this->terminar($baja, EstadoBaja::Error, 'No se pudo completar tras varios intentos: '.mb_substr($e->getMessage(), 0, 300).' Revísala en el panel del proveedor.');
+                return $this->terminar($baja, EstadoBaja::Rechazada, 'No se pudo completar tras varios intentos: '.mb_substr($e->getMessage(), 0, 300).' Revísala en el panel del proveedor y vuelve a pedirla si hace falta.');
             }
 
             throw $e;
@@ -155,7 +169,7 @@ class BajaService
         $baja->fill(['estado' => EstadoBaja::Pendiente, 'sunat_mensaje' => $mensaje])->save();
 
         if ($baja->intentos >= self::MAX_INTENTOS) {
-            return $this->terminar($baja, EstadoBaja::Error, 'SUNAT no respondió a tiempo. Revisa su estado en el panel del proveedor.');
+            return $this->terminar($baja, EstadoBaja::Rechazada, 'SUNAT no respondió a tiempo. Revisa su estado en el panel del proveedor y vuelve a pedirla si hace falta.');
         }
 
         return false;

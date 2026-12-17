@@ -164,15 +164,15 @@ class ComprobantesTable
     public static function accionBaja(): Action
     {
         return Action::make('baja')
-            ->label('Dar de baja')
+            ->label(fn (Comprobante $r) => $r->tipo_comprobante === TipoComprobante::Boleta ? 'Anular boleta' : 'Dar de baja')
             ->icon(Heroicon::OutlinedNoSymbol)
             ->color('danger')
             ->visible(fn (Comprobante $r) => Permisos::puede(Permiso::EmitirNotas)
                 && in_array($r->estado, [EstadoComprobante::Aceptado, EstadoComprobante::Observado], true)
                 && app(BajaService::class)->motivoNoPuede($r) === null)
-            ->modalHeading(fn (Comprobante $r) => "¿Dar de baja {$r->numero}?")
+            ->modalHeading(fn (Comprobante $r) => ($r->tipo_comprobante === TipoComprobante::Boleta ? '¿Anular ' : '¿Dar de baja ').$r->numero.'?')
             ->modalDescription('Úsalo solo si el comprobante NO se entregó al cliente; si ya lo recibió, emite una nota de crédito. Se comunicará a SUNAT que queda anulado. La respuesta puede tardar unos minutos y, una vez aceptada, no se puede deshacer: la mercadería vuelve al inventario y la nota de venta se ajusta.')
-            ->modalSubmitActionLabel('Dar de baja')
+            ->modalSubmitActionLabel('Confirmar')
             ->schema([
                 Textarea::make('motivo')->label('Motivo de la baja')->required()->minLength(4)->maxLength(250)->rows(2)
                     ->placeholder('Ej.: Error en el RUC del cliente'),

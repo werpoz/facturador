@@ -12,12 +12,16 @@ class ComunicacionBaja extends Model
 {
     use RegistraBitacora;
 
+    public const TIPO_BAJA = 'baja';       // comunicación de baja: facturas y sus notas
+
+    public const TIPO_RESUMEN = 'resumen'; // resumen diario con la boleta en estado "anulado"
+
     protected $table = 'comunicaciones_baja';
 
     protected array $bitacoraIgnorar = ['intentos', 'enviado_at', 'sunat_mensaje'];
 
     protected $fillable = [
-        'empresa_id', 'comprobante_id', 'user_id', 'identificador', 'fecha_generacion', 'motivo',
+        'empresa_id', 'tipo', 'comprobante_id', 'user_id', 'identificador', 'fecha_generacion', 'motivo',
         'estado', 'sunat_mensaje', 'intentos', 'enviado_at',
     ];
 
@@ -28,6 +32,11 @@ class ComunicacionBaja extends Model
             'fecha_generacion' => 'date',
             'enviado_at' => 'datetime',
         ];
+    }
+
+    public function esResumen(): bool
+    {
+        return $this->tipo === self::TIPO_RESUMEN;
     }
 
     public function empresa(): BelongsTo
@@ -47,6 +56,6 @@ class ComunicacionBaja extends Model
 
     public function etiquetaBitacora(): string
     {
-        return "comunicación de baja {$this->identificador}";
+        return ($this->esResumen() ? 'resumen diario de anulación' : 'comunicación de baja')." {$this->identificador}";
     }
 }

@@ -30,10 +30,14 @@ class GiorDocumento
         return $b->empresa->ruc.'-'.$b->identificador;
     }
 
-    /** JSON de la comunicación de baja en el formato de Gior. */
+    /** JSON de la comunicación de baja (facturas) o del resumen de anulación (boletas) en el formato de Gior. */
     public function construirBaja(ComunicacionBaja $b): array
     {
         $c = $b->comprobante;
+
+        if ($b->esResumen()) {
+            return $this->construirResumenAnulacion($b);
+        }
 
         return [
             'identificador_comunicacion' => $b->identificador,
@@ -45,6 +49,52 @@ class GiorDocumento
                 'serie_documento' => $c->serie,
                 'numero_correlativo_documento' => str_pad((string) (int) $c->correlativo, 8, '0', STR_PAD_LEFT),
                 'motivo_baja' => $b->motivo,
+            ]],
+        ];
+    }
+
+    /**
+     * Resumen diario que contiene únicamente la boleta anulada (codigo_operacion 3 = anular), no las del día.
+     * Gior no documenta ese campo: se comprobó en su demo, que acepta el resumen y deja la boleta "dada de baja".
+     */
+    private function construirResumenAnulacion(ComunicacionBaja $b): array
+    {
+        $c = $b->comprobante;
+
+        $bases = ['01' => $c->op_gravadas, '02' => $c->op_exoneradas, '03' => $c->op_inafectas, '05' => $c->op_gratuitas];
+        $totales = [];
+        foreach ($bases as $codigo => $base) {
+            if (BigDecimal::of($base)->isGreaterThan(0)) {
+                $totales[] = ['total_valor_venta' => $this->monto($base), 'codigo_tipo_valor_venta' => $codigo];
+            }
+        }
+
+        $tributos = [];
+        foreach (['IGV' => [$c->op_gravadas, $c->igv], 'EXO' => [$c->op_exoneradas, '0'], 'INA' => [$c->op_inafectas, '0'], 'GRA' => [$c->op_gratuitas, $c->igv_gratuitas]] as $clave => [$base, $monto]) {
+            if (BigDecimal::of($base)->isGreaterThan(0)) {
+                $t = self::TRIBUTOS[$clave];
+                $tributos[] = [
+                    'total_tributo' => $this->monto($monto), 'codigo_tributo' => $t['codigo'],
+                    'nombre_tributo' => $t['nombre'], 'codigo_internacional_tributo' => $t['internacional'],
+                ];
+            }
+        }
+
+        return [
+            'identificador_resumen' => $b->identificador,
+            'fecha_emision_documentos' => $c->fecha_emision->format('Y-m-d'),
+            'numero_ruc_emisor' => $b->empresa->ruc,
+            'denominacion_emisor' => $b->empresa->razon_social,
+            'documentos' => [[
+                'numeracion_documento' => $c->serie.'-'.str_pad((string) (int) $c->correlativo, 8, '0', STR_PAD_LEFT),
+                'codigo_tipo_documento' => $c->tipo_comprobante->value,
+                'numero_documento_identidad_adquirente' => $c->cliente_numero_documento,
+                'tipo_documento_identidad_adquirente' => $c->cliente_tipo_documento->value,
+                'codigo_operacion' => '3',
+                'total' => $this->monto($c->total),
+                'moneda' => $c->moneda->value,
+                'totales' => $totales,
+                'tributos' => $tributos,
             ]],
         ];
     }

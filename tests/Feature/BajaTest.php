@@ -107,7 +107,7 @@ class BajaTest extends TestCase
     public function test_reglas_de_quien_se_puede_dar_de_baja(): void
     {
         $boleta = $this->emitida(TipoComprobante::Boleta, 'B001');
-        $this->assertStringContainsString('resumen diario', $this->bajas->motivoNoPuede($boleta));
+        $this->assertNull($this->bajas->motivoNoPuede($boleta), 'Las boletas se anulan con resumen diario');
 
         $factura = $this->emitida();
         $this->assertNull($this->bajas->motivoNoPuede($factura));
@@ -286,7 +286,9 @@ class BajaTest extends TestCase
         Filament::setTenant($this->empresa);
         Filament::bootCurrentPanel();
 
-        Livewire::test(ViewComprobante::class, ['record' => $boleta->getRouteKey()])->assertActionHidden('baja');
+        Livewire::test(ViewComprobante::class, ['record' => $boleta->getRouteKey()])
+            ->assertActionVisible('baja')
+            ->assertActionHasLabel('baja', 'Anular boleta');
 
         Livewire::test(ViewComprobante::class, ['record' => $factura->getRouteKey()])
             ->assertActionVisible('baja')
@@ -328,5 +330,103 @@ class BajaTest extends TestCase
         // Rechazada la baja, la nota vuelve a ser posible
         $baja->update(['estado' => EstadoBaja::Rechazada]);
         $this->assertSame(EstadoComprobante::Pendiente, $this->emision->emitir($nota)->refresh()->estado);
+    }
+
+    public function test_anular_una_boleta_envia_un_resumen_con_solo_esa_boleta_y_la_anula(): void
+    {
+        $antes = $this->stock();
+        $otra = $this->emitida(TipoComprobante::Boleta, 'B001'); // otra boleta del mismo día: NO viaja en el resumen
+        $boleta = $this->emitida(TipoComprobante::Boleta, 'B001');
+
+        $baja = $this->bajas->solicitar($boleta, 'Cliente se arrepintió', auth()->id());
+
+        $this->assertSame(ComunicacionBaja::TIPO_RESUMEN, $baja->tipo);
+        $this->assertMatchesRegularExpression('/^RC-\d{8}-00001$/', $baja->identificador);
+
+        $this->assertTrue($this->bajas->procesar($baja));
+
+        $this->assertSame(EstadoComprobante::Anulado, $boleta->refresh()->estado);
+        $this->assertSame(EstadoComprobante::Aceptado, $otra->refresh()->estado, 'Las demás boletas del día no se tocan');
+        $this->assertNotSame($antes, $this->stock(), 'Solo volvió el stock de la boleta anulada');
+    }
+
+    public function test_el_resumen_de_anulacion_lleva_solo_la_boleta_en_el_formato_de_gior(): void
+    {
+        $this->emitida(TipoComprobante::Boleta, 'B001');
+        $boleta = $this->emitida(TipoComprobante::Boleta, 'B001');
+        $baja = $this->bajas->solicitar($boleta, 'Cliente se arrepintió', auth()->id());
+
+        $json = app(GiorDocumento::class)->construirBaja($baja->load(['empresa', 'comprobante']));
+
+        $this->assertSame($baja->identificador, $json['identificador_resumen']);
+        $this->assertSame($boleta->fecha_emision->format('Y-m-d'), $json['fecha_emision_documentos']);
+        $this->assertCount(1, $json['documentos'], 'No es el resumen del día: solo la boleta anulada');
+
+        $doc = $json['documentos'][0];
+        $this->assertSame('B001-00000002', $doc['numeracion_documento']);
+        $this->assertSame('03', $doc['codigo_tipo_documento']);
+        $this->assertSame('3', $doc['codigo_operacion'], '3 = anular');
+        $this->assertSame(number_format((float) $boleta->total, 2, '.', ''), $doc['total']);
+        $this->assertSame([['total_valor_venta' => number_format((float) $boleta->op_gravadas, 2, '.', ''), 'codigo_tipo_valor_venta' => '01']], $doc['totales']);
+        $this->assertSame(['1000', 'IGV', 'VAT'], [$doc['tributos'][0]['codigo_tributo'], $doc['tributos'][0]['nombre_tributo'], $doc['tributos'][0]['codigo_internacional_tributo']]);
+    }
+
+    public function test_con_gior_el_resumen_de_una_boleta_se_firma_se_envia_y_se_consulta(): void
+    {
+        $this->conectarGiorDePrueba($this->empresa);
+        $this->fingirGior($this->giorAceptado());
+        $boleta = $this->emitida(TipoComprobante::Boleta, 'B001');
+
+        Http::swap(new Factory);
+        Http::fake([
+            'pse.test/api/cpe/sign' => $this->giorFirma(),
+            'pse.test/api/cpe/send' => Http::response(['message' => 'El resumen diario fue enviado correctamente. Pendiente de consulta.'], 202),
+            'pse.test/api/cpe/*/status' => Http::response(['message' => 'El resumen diario ha sido aceptado.', 'document_status' => 1]),
+        ]);
+        $baja = $this->bajas->solicitar($boleta, 'Cliente se arrepintió', auth()->id());
+
+        $this->assertFalse($this->bajas->procesar($baja));
+        $this->assertTrue($this->bajas->procesar($baja));
+
+        $this->assertSame(EstadoComprobante::Anulado, $boleta->refresh()->estado);
+        Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/api/cpe/sign')
+            && str_contains(base64_decode($r['file_content']), '"codigo_operacion":"3"'));
+        Http::assertSent(fn (Request $r) => str_contains($r->url(), $this->empresa->ruc.'-'.$baja->identificador.'/status'));
+    }
+
+    public function test_las_notas_de_boletas_todavia_no_se_anulan_desde_aqui(): void
+    {
+        $boleta = $this->emitida(TipoComprobante::Boleta, 'B001');
+        $nota = $this->emitida(TipoComprobante::NotaCredito, 'BC01', [
+            'comprobante_referencia_id' => $boleta->id, 'cliente_id' => $boleta->cliente_id,
+            'motivo_codigo' => '06', 'motivo_descripcion' => 'Devolución total',
+        ]);
+
+        $this->assertStringContainsString('notas de boletas', $this->bajas->motivoNoPuede($nota));
+    }
+
+    public function test_un_identificador_ya_registrado_en_el_proveedor_no_anula_nada_y_se_puede_volver_a_pedir(): void
+    {
+        $this->conectarGiorDePrueba($this->empresa);
+        $this->fingirGior($this->giorAceptado());
+        $boleta = $this->emitida(TipoComprobante::Boleta, 'B001');
+
+        Http::swap(new Factory);
+        Http::fake([
+            'pse.test/api/cpe/sign' => Http::response(['status' => 400, 'title' => 'Ocurrieron uno o más errores de validación.', 'errors' => ['El archivo ya ha sido informado anteriormente y esta con estado aceptado.']], 400),
+            'pse.test/api/cpe/*/status' => Http::response(['message' => 'aceptado (de OTRA comunicación)', 'document_status' => 1]),
+        ]);
+        $baja = $this->bajas->solicitar($boleta, 'Cliente se arrepintió', auth()->id());
+
+        $this->assertTrue($this->bajas->procesar($baja), 'Se corta: reintentar no lo arregla');
+
+        $this->assertSame(EstadoBaja::Rechazada, $baja->refresh()->estado);
+        $this->assertStringContainsString('no se puede comprobar', $baja->sunat_mensaje);
+        $this->assertSame(EstadoComprobante::Aceptado, $boleta->refresh()->estado, 'No se anuló con la respuesta de otro');
+        Http::assertNotSent(fn (Request $r) => str_contains($r->url(), '/status'));
+
+        // Puede volver a pedirse y usa el siguiente identificador
+        $otra = $this->bajas->solicitar($boleta, 'Cliente se arrepintió', auth()->id());
+        $this->assertStringEndsWith('-00002', $otra->identificador);
     }
 }
