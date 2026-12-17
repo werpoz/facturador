@@ -26,7 +26,7 @@ class ComprobanteInfolist
                         TextEntry::make('numero')->label('Número')->weight('bold')->copyable(),
                         TextEntry::make('estado')->badge(),
                         TextEntry::make('fecha_emision')->label('Emisión')->date('d/m/Y'),
-                        TextEntry::make('venta.codigo')->label('Venta')->color('primary')
+                        TextEntry::make('venta.codigo')->label('Nota de venta')->color('primary')
                             ->url(fn (Comprobante $record) => $record->venta_id
                                 ? VentaResource::getUrl('view', ['record' => $record->venta_id]) : null)
                             ->placeholder('-'),

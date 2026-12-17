@@ -23,7 +23,6 @@ class ImprimirComprobanteController extends Controller
         }
 
         abort_unless($user->canAccessTenant($comprobante->empresa), 403);
-        abort_if($comprobante->correlativo === null, 404, 'El comprobante aún no ha sido emitido.');
 
         $comprobante->load(['empresa', 'cliente', 'items', 'referencia']);
 
@@ -45,6 +44,7 @@ class ImprimirComprobanteController extends Controller
     public static function advertencia(Comprobante $c): ?string
     {
         return match (true) {
+            $c->estado === EstadoComprobante::Borrador => 'BORRADOR · AÚN NO EMITIDO · SIN VALOR TRIBUTARIO',
             $c->simulado || ($c->empresa->usaSimulador() && ! in_array($c->estado, [EstadoComprobante::Rechazado, EstadoComprobante::Anulado], true)) => 'DOCUMENTO DE PRUEBA · SIN VALOR TRIBUTARIO',
             in_array($c->estado, [EstadoComprobante::Aceptado, EstadoComprobante::Observado], true) => null,
             $c->estado === EstadoComprobante::Rechazado => 'RECHAZADO POR SUNAT · SIN VALOR TRIBUTARIO',

@@ -45,11 +45,13 @@ class VentaResource extends Resource
 
     protected static string|UnitEnum|null $navigationGroup = 'Ventas';
 
-    protected static ?string $navigationLabel = 'Ventas';
+    protected static ?string $navigationLabel = 'Notas de venta';
 
     protected static ?int $navigationSort = 2;
 
-    protected static ?string $modelLabel = 'venta';
+    protected static ?string $modelLabel = 'nota de venta';
+
+    protected static ?string $pluralModelLabel = 'notas de venta';
 
     public static function canViewAny(): bool
     {
@@ -78,12 +80,12 @@ class VentaResource extends Resource
             ->columns([
                 TextColumn::make('fecha')->date('d/m/Y')->sortable()->visibleFrom('md'),
                 TextColumn::make('resumen')
-                    ->label('Venta')
+                    ->label('Nota de venta')
                     ->hiddenFrom('md')
                     ->getStateUsing(fn (Venta $record) => $record->codigo)
                     ->weight('bold')
                     ->description(fn (Venta $record) => str($record->cliente->razon_social)->limit(18).' · '.$record->fecha->format('d/m')),
-                TextColumn::make('codigo')->label('Venta')->weight('bold')->visibleFrom('md')
+                TextColumn::make('codigo')->label('Nota de venta')->weight('bold')->visibleFrom('md')
                     ->searchable(query: fn (Builder $query, string $search) => $query
                         ->where('numero', (int) preg_replace('/\D/', '', $search))),
                 TextColumn::make('cliente.razon_social')->label('Cliente')
@@ -119,7 +121,7 @@ class VentaResource extends Resource
         $money = fn (Venta $record) => $record->moneda->value;
 
         return $schema->columns(3)->components([
-            Section::make('Venta')
+            Section::make('Nota de venta')
                 ->columnSpan(2)
                 ->columns(3)
                 ->schema([

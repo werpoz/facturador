@@ -15,6 +15,7 @@ use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Notifications\Notification;
+use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
@@ -83,6 +84,7 @@ class ComprobantesTable
             ])
             ->recordActions([
                 self::accionEmitir(),
+                self::accionVistaPrevia(),
                 ActionGroup::make([
                     ViewAction::make(),
                     EditAction::make(),
@@ -103,7 +105,7 @@ class ComprobantesTable
                         ->url(fn (Comprobante $r) => $r->enlace_cdr)->openUrlInNewTab()
                         ->visible(fn (Comprobante $r) => filled($r->enlace_cdr)),
                     Action::make('nota_credito')
-                        ->label('Emitir nota de crédito')
+                        ->label('Nota')
                         ->icon(Heroicon::OutlinedReceiptRefund)
                         ->url(fn (Comprobante $r) => ComprobanteResource::getUrl('create', ['referencia' => $r->id]))
                         ->visible(fn (Comprobante $r) => Permisos::puede(Permiso::EmitirNotas)
@@ -129,6 +131,22 @@ class ComprobantesTable
         }
 
         return $query->where('serie', 'like', $search.'%');
+    }
+
+    /** Muestra el comprobante tal como se imprime, sin salir del listado; si no tiene valor tributario, la vista lo dice con una marca. */
+    public static function accionVistaPrevia(): Action
+    {
+        return Action::make('vistaPrevia')
+            ->label('Vista previa')
+            ->icon(Heroicon::OutlinedEye)
+            ->iconButton()
+            ->tooltip('Vista previa')
+            ->slideOver()
+            ->modalWidth(Width::FiveExtraLarge)
+            ->modalHeading(fn (Comprobante $r) => $r->numero)
+            ->modalContent(fn (Comprobante $r) => view('filament.comprobantes.vista-previa', ['url' => route('comprobantes.imprimir', $r)]))
+            ->modalSubmitAction(false)
+            ->modalCancelActionLabel('Cerrar');
     }
 
     public static function accionDuplicar(): Action

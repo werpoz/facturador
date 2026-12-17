@@ -30,6 +30,8 @@
         .num { text-align: right; white-space: nowrap; }
         .pie { display: flex; justify-content: space-between; gap: 16px; margin-top: 16px; }
         .ticket .pie { flex-direction: column-reverse; align-items: center; }
+        .afectacion { font-size: 10px; color: #555; }
+        th small { font-weight: normal; }
         .totales { width: 260px; }
         .ticket .totales { width: 100%; }
         .totales td { border: 0; padding: 2px 6px; }
@@ -106,7 +108,9 @@
             <th class="num">Cant.</th>
             @if ($formato === 'a4')<th>Unid.</th>@endif
             <th>Descripción</th>
-            <th class="num">P. unit.</th>
+            @if ($formato === 'a4')<th class="num">V. unit.<br><small>sin IGV</small></th>@endif
+            @if ($formato === 'a4')<th class="num">IGV</th>@endif
+            <th class="num">P. unit.<br><small>con IGV</small></th>
             <th class="num">Importe</th>
         </tr>
         </thead>
@@ -115,7 +119,17 @@
             <tr>
                 <td class="num">{{ rtrim(rtrim(number_format((float) $i->cantidad, 4, '.', ''), '0'), '.') }}</td>
                 @if ($formato === 'a4')<td>{{ $i->unidad_medida->value }}</td>@endif
-                <td>{{ $i->descripcion }}@if ($i->tipo_afectacion_igv->esGratuito()) <em>(gratuito)</em>@endif</td>
+                <td>
+                    {{ $i->descripcion }}@if ($i->tipo_afectacion_igv->esGratuito()) <em>(gratuito)</em>@endif
+                    <div class="afectacion">
+                        {{ $i->tipo_afectacion_igv->getLabel() }}
+                        @if ($formato !== 'a4' && $i->tipo_afectacion_igv->pagaIgv()) · IGV {{ $s }} {{ $f($i->igv) }}@endif
+                    </div>
+                </td>
+                @if ($formato === 'a4')
+                    <td class="num">{{ $f($i->valor_unitario) }}</td>
+                    <td class="num">{{ $f($i->igv) }}</td>
+                @endif
                 <td class="num">{{ $i->tipo_afectacion_igv->esGratuito() ? $f(0) : $f($i->precio_unitario) }}</td>
                 <td class="num">{{ $i->tipo_afectacion_igv->esGratuito() ? $f(0) : $f($i->total) }}</td>
             </tr>
