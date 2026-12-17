@@ -14,6 +14,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
+use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -172,7 +173,7 @@ class GiorFlujoTest extends TestCase
         Http::fake([
             'pse.test/api/cpe/sign' => $this->giorFirma(),
             'pse.test/api/cpe/send' => Http::response(['status' => 400, 'title' => 'Ocurrieron uno o más errores de validación.', 'errors' => ['El archivo ya ha sido informado anteriormente y esta con estado aceptado.']], 400),
-            'pse.test/api/cpe/*/status' => Http::response(['message' => 'Aceptada', 'document_status' => 1, 'observations' => '[]', 'xml' => base64_encode('<xml/>'), 'cdr' => base64_encode('<cdr/>')]),
+            'pse.test/api/cpe/*/status' => fn () => Http::response(['message' => 'Aceptada', 'document_status' => 1, 'observations' => '[]', 'xml' => $this->giorXmlDe(Comprobante::latest('id')->first()), 'cdr' => base64_encode('<cdr/>')]),
         ]);
 
         $this->assertSame(EstadoComprobante::Aceptado, $this->svc->emitir($this->borrador([['P002', 1]]))->refresh()->estado);
@@ -250,13 +251,51 @@ class GiorFlujoTest extends TestCase
     public function test_si_se_recupera_por_estado_el_hash_sale_del_xml_firmado(): void
     {
         $this->conectar();
-        $xml = '<Invoice><ext:Sig><ds:DigestValue>HASHDELXML=</ds:DigestValue></ext:Sig></Invoice>';
         Http::fake([
             'pse.test/api/cpe/sign' => Http::response(['message' => 'No se puede firmar: ya fue informado anteriormente.'], 400),
-            'pse.test/api/cpe/*/status' => Http::response(['message' => 'Aceptada', 'document_status' => 1, 'observations' => [], 'xml' => base64_encode($xml), 'cdr' => base64_encode('<cdr/>')]),
+            'pse.test/api/cpe/*/status' => fn () => Http::response(['message' => 'Aceptada', 'document_status' => 1, 'observations' => [], 'xml' => $this->giorXmlDe(Comprobante::latest('id')->first()), 'cdr' => base64_encode('<cdr/>')]),
         ]);
         $c = $this->borrador([['P002', 1]]);
 
         $this->assertSame('HASHDELXML=', $this->svc->emitir($c)->refresh()->hash);
+    }
+
+    /** @return array<string, array{0: callable}> */
+    public static function estadosDeUnNumeroAjeno(): array
+    {
+        return [
+            'sin XML' => [fn ($c, $t) => ['message' => 'Aceptada', 'document_status' => 1]],
+            'otro total' => [fn ($c, $t) => ['message' => 'Aceptada', 'document_status' => 1, 'xml' => $t->giorXmlDe($c, total: '9999.00')]],
+            'otro número' => [function ($c, $t) {
+                $otro = $c->replicate();
+                $otro->correlativo = 77;
+
+                return ['message' => 'Aceptada', 'document_status' => 1, 'xml' => $t->giorXmlDe($otro)];
+            }],
+            'rechazado de otro' => [fn ($c, $t) => ['message' => 'Rechazada', 'document_status' => 0]],
+        ];
+    }
+
+    #[DataProvider('estadosDeUnNumeroAjeno')]
+    public function test_un_numero_ya_registrado_que_no_se_puede_comprobar_no_se_da_por_aceptado(callable $estado): void
+    {
+        $this->conectar();
+        Http::fake([
+            'pse.test/api/cpe/sign' => Http::response(['status' => 400, 'title' => 'Ocurrieron uno o más errores de validación.', 'errors' => ['El archivo ya ha sido informado anteriormente y esta con estado aceptado.']], 400),
+            'pse.test/api/cpe/*/status' => fn () => Http::response($estado(Comprobante::latest('id')->first(), $this)),
+        ]);
+
+        try {
+            $this->svc->emitir($this->borrador([['P002', 1]]));
+            $this->fail('Debió lanzar excepción');
+        } catch (RuntimeException $e) {
+            $this->assertStringContainsString('no se puede comprobar', $e->getMessage());
+        }
+
+        $c = Comprobante::latest('id')->first();
+        $this->assertSame(EstadoComprobante::Error, $c->estado);
+        $this->assertNull($c->hash);
+        $this->assertTrue($c->requiereRevision(), 'No se reintenta: pide revisión de inmediato');
+        $this->assertStringStartsWith('Requiere revisión', $c->sunat_mensaje);
     }
 }

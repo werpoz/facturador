@@ -3,6 +3,7 @@
 namespace App\Services\Facturacion\Providers;
 
 use App\Enums\EstadoComprobante;
+use App\Exceptions\DocumentoNoVerificable;
 use App\Models\Comprobante;
 use App\Models\Empresa;
 use App\Services\Facturacion\Gior\GiorCliente;
@@ -104,13 +105,18 @@ class GiorProvider implements PseProvider
                 $estado = $this->llamar($c->empresa, 'get', "/api/cpe/{$archivo}/status");
                 $datos = $estado->json();
                 if ($estado->successful() && is_array($datos)) {
+                    // Que el número exista no basta: tiene que ser ESTE documento (otro pudo usar ese número)
+                    if (in_array($datos['document_status'] ?? null, [0, 1], true) && ! $this->esElMismoDocumento($c, $datos['xml'] ?? null)) {
+                        throw new DocumentoNoVerificable("El proveedor ya tiene registrado {$c->numero}, pero no se puede comprobar que sea este comprobante (el XML no vino o no coincide en número, fecha y total).");
+                    }
+
                     return match ($datos['document_status'] ?? null) {
                         1 => $this->aceptado($c, $archivo, $estado->status(), $request, $datos, $hash),
                         0 => $this->rechazado($estado->status(), $request, $datos + ['title' => $datos['message'] ?? 'Rechazado', 'errors' => [$datos['error_detail'] ?? '']], $hash),
                         default => throw GiorException::desdeRespuesta($r->status(), $json, $r->body()),
                     };
                 }
-            } catch (GiorException $e) {
+            } catch (GiorException|DocumentoNoVerificable $e) {
                 throw $e;
             } catch (\Throwable) {
                 // la consulta no ayudó: se informa el error original
@@ -164,6 +170,24 @@ class GiorProvider implements PseProvider
             // El XML y el CDR (base64) ya quedan guardados como archivos: no se repiten en el registro
             response: collect($json)->map(fn ($v, $k) => in_array($k, ['xml', 'cdr'], true) && is_string($v) ? '[base64 guardado como archivo]' : $v)->all(),
         );
+    }
+
+    /** El XML que devuelve el proveedor debe traer el mismo número, fecha y total que nuestro comprobante. */
+    private function esElMismoDocumento(Comprobante $c, ?string $base64): bool
+    {
+        $xml = $base64 ? base64_decode($base64, true) : false;
+        if (! $xml) {
+            return false;
+        }
+
+        $numero = $c->serie.'-'.str_pad((string) (int) $c->correlativo, 8, '0', STR_PAD_LEFT);
+        $id = preg_match('#<cbc:ID>\s*([^<\s]+)\s*</cbc:ID>#', $xml, $a) ? $a[1] : null;
+        $fecha = preg_match('#<cbc:IssueDate>\s*([^<\s]+)\s*</cbc:IssueDate>#', $xml, $b) ? $b[1] : null;
+        $total = preg_match('#<cbc:PayableAmount[^>]*>\s*([^<\s]+)\s*</cbc:PayableAmount>#', $xml, $t) ? $t[1] : null;
+
+        return $id === $numero
+            && $fecha === $c->fecha_emision->format('Y-m-d')
+            && $total !== null && bccomp($total, (string) $c->total, 2) === 0;
     }
 
     private function hashDelXml(?string $base64): ?string

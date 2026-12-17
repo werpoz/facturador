@@ -7,6 +7,7 @@ use App\Enums\Permiso;
 use App\Enums\TipoComprobante;
 use App\Enums\TipoDocumentoIdentidad;
 use App\Events\ComprobanteAceptado;
+use App\Exceptions\DocumentoNoVerificable;
 use App\Jobs\EnviarComprobanteJob;
 use App\Models\Bitacora;
 use App\Models\Comprobante;
@@ -173,7 +174,10 @@ class EmisionService
                 ]);
             });
 
-            if ($comprobante->refresh()->intentos_envio >= self::MAX_INTENTOS) {
+            // Reintentar no arregla un número que el proveedor tiene con otro contenido: va directo a revisión
+            if ($e instanceof DocumentoNoVerificable) {
+                $this->pedirRevision($comprobante->refresh(), $e->getMessage());
+            } elseif ($comprobante->refresh()->intentos_envio >= self::MAX_INTENTOS) {
                 $this->pedirRevision($comprobante, "Falló {$comprobante->intentos_envio} veces: ".mb_substr($e->getMessage(), 0, 300));
             }
 

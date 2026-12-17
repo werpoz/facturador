@@ -2,6 +2,7 @@
 
 namespace Tests;
 
+use App\Models\Comprobante;
 use App\Models\Empresa;
 use App\Services\Facturacion\Gior\GiorCliente;
 use GuzzleHttp\Promise\PromiseInterface;
@@ -21,6 +22,15 @@ abstract class TestCase extends BaseTestCase
         config(['facturacion.gior.url_demo' => 'https://pse.test']);
         // Token ya obtenido: así cada prueba simula solo las respuestas de emisión
         app(GiorCliente::class)->recordarToken($empresa->fresh(), 'jwt-prueba', 120);
+    }
+
+    /** XML (base64) como lo devuelve Gior para un comprobante: lleva su número, fecha, total y la firma. */
+    protected function giorXmlDe(Comprobante $c, string $digest = 'HASHDELXML=', ?string $total = null): string
+    {
+        $numero = $c->serie.'-'.str_pad((string) (int) $c->correlativo, 8, '0', STR_PAD_LEFT);
+
+        return base64_encode('<Invoice><cbc:ID>'.$numero.'</cbc:ID><cbc:IssueDate>'.$c->fecha_emision->format('Y-m-d').'</cbc:IssueDate>'
+            .'<ds:DigestValue>'.$digest.'</ds:DigestValue><cac:LegalMonetaryTotal><cbc:PayableAmount currencyID="PEN">'.($total ?? $c->total).'</cbc:PayableAmount></cac:LegalMonetaryTotal></Invoice>');
     }
 
     /** Respuesta de /api/cpe/sign del proveedor. */
