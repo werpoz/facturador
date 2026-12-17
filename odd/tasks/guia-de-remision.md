@@ -18,9 +18,10 @@ Rama: feat/sucursales-y-precio-sin-igv · Entrega: commits por unidad en la rama
 - T2 (S6,S9) Servicio y proveedor: GuiaService, job, Gior (firmar/enviar/consultar), Fake, vigilante — route: inline — hecho (14 pruebas GuiaRemisionTest)
 - T3 (S2-S4) Pantallas Filament: formulario, listado, detalle, acciones, "Generar guía" desde comprobante — route: inline — hecho (4 pruebas de pantalla)
 - T4 Impresión de la guía — route: inline — hecho (sin QR: no verifiqué el formato de QR de la GRE)
-- T5 Pruebas + corrida real contra el demo de Sendfact — route: inline — pendiente
+- T5 Pruebas + corrida real contra el demo de Sendfact — route: inline — pruebas hechas (260 verdes); corrida real PENDIENTE: SUNAT devuelve 502 al enviar
 
 ## Log
 - L1 2026-12-17 (usuario): "vale te doy otra tarea, agrega guia de remision"
 - L2 2026-12-17: tamaño = grande (varias unidades, no se retoma solo desde el diff). Sin razón de escritor delegado (unidades dependientes): trabajo inline, commits por unidad. Alcance S1–S8 asumido por mí; se informa al usuario al cerrar cada unidad.
 - L3 2026-12-17: sonda real en el demo de Sendfact: /sign de la guía OK (formato Minimal confirmado); /send devolvió 502 de SUNAT (api-seguridad.sunat.gob.pe no disponible) dos veces. Aceptación real pendiente de reintentar al final (T5). document_status 5 en guías = error transitorio de SUNAT: se trata como "seguir esperando", no como rechazo.
+- L4 2026-12-17: corrida real T001-00007401 por la app: firma OK, envío 502 de SUNAT (api-seguridad.sunat.gob.pe). La app lo trata bien: queda en Error y reintenta con espera, no se rechaza. Falta ver una aceptación real cuando SUNAT responda.
