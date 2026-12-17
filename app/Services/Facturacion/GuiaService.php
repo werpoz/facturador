@@ -9,6 +9,7 @@ use App\Enums\TipoComprobante;
 use App\Exceptions\DocumentoNoVerificable;
 use App\Jobs\EnviarGuiaJob;
 use App\Models\Bitacora;
+use App\Models\Comprobante;
 use App\Models\GuiaRemision;
 use App\Support\Permisos;
 use Illuminate\Support\Facades\DB;
@@ -69,6 +70,13 @@ class GuiaService
             $errores['serie_id'] = 'La serie no es de guías de remisión.';
         } elseif (! $g->serieRelacion->activo && ! $g->correlativo) {
             $errores['serie_id'] = "La serie {$g->serie} está desactivada.";
+        }
+
+        if ($g->comprobante_id) {
+            $c = Comprobante::query()->find($g->comprobante_id);
+            if (! $c || $c->empresa_id !== $g->empresa_id || $c->correlativo === null || $c->tipo_comprobante->esNota()) {
+                $errores['comprobante_id'] = 'El comprobante vinculado debe ser una factura o boleta emitida de esta empresa.';
+            }
         }
 
         if ($g->items->isEmpty()) {

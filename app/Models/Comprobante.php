@@ -173,6 +173,12 @@ class Comprobante extends Model
         return $this->belongsTo(Comprobante::class, 'comprobante_referencia_id');
     }
 
+    /** Guías de remisión emitidas para trasladar lo que este comprobante vendió. */
+    public function guias(): HasMany
+    {
+        return $this->hasMany(GuiaRemision::class)->latest('id');
+    }
+
     public function bajas(): HasMany
     {
         return $this->hasMany(ComunicacionBaja::class)->latest('id');

@@ -6,6 +6,7 @@ use App\Enums\EstadoComprobante;
 use App\Enums\ModalidadTraslado;
 use App\Enums\MotivoTraslado;
 use App\Enums\TipoComprobante;
+use App\Filament\Resources\Comprobantes\Pages\ViewComprobante;
 use App\Filament\Resources\GuiasRemision\GuiaRemisionResource;
 use App\Filament\Resources\GuiasRemision\Pages\CreateGuiaRemision;
 use App\Filament\Resources\GuiasRemision\Pages\ListGuiasRemision;
@@ -356,5 +357,47 @@ class GuiaRemisionTest extends TestCase
 
         $otra = User::factory()->create();
         $this->actingAs($otra)->get(route('guias.imprimir', $g))->assertForbidden();
+    }
+
+    public function test_el_comprobante_muestra_las_guias_que_se_hicieron_desde_el_y_la_guia_manual_no_cuelga_de_nadie(): void
+    {
+        Queue::fake();
+        Filament::setTenant($this->empresa);
+        $cliente = $this->empresa->clientes()->where('numero_documento', '20100070970')->firstOrFail();
+        $c = $this->empresa->comprobantes()->create([
+            'cliente_id' => $cliente->id, 'serie_id' => $this->empresa->series()->where('serie', 'F001')->value('id'),
+            'tipo_comprobante' => TipoComprobante::Factura, 'serie' => 'F001', 'fecha_emision' => today(),
+            'estado' => EstadoComprobante::Borrador, 'user_id' => auth()->id(),
+        ]);
+        $p = $this->empresa->productos()->where('codigo', 'P002')->firstOrFail();
+        $c->items()->create([
+            'producto_id' => $p->id, 'descripcion' => $p->descripcion, 'unidad_medida' => $p->unidad_medida, 'cantidad' => 1,
+            'precio_unitario' => $p->precioConIgv(), 'tipo_afectacion_igv' => $p->tipo_afectacion_igv,
+            'valor_unitario' => 0, 'valor_venta' => 0, 'igv' => 0, 'total' => 0,
+        ]);
+        $c = app(EmisionService::class)->emitir($c)->refresh();
+
+        $conComprobante = $this->guias->emitir($this->borrador(['comprobante_id' => $c->id]));
+        $this->guias->emitir($this->borrador()); // manual: sin comprobante
+
+        $this->assertSame([$conComprobante->id], $c->guias()->pluck('id')->all());
+        Livewire::test(ViewComprobante::class, ['record' => $c->getRouteKey()])
+            ->assertSee('Guías de remisión')->assertSee('T001-00000001')->assertDontSee('T001-00000002');
+    }
+
+    public function test_no_se_vincula_un_comprobante_sin_emitir(): void
+    {
+        $borradorDeVenta = $this->empresa->comprobantes()->create([
+            'cliente_id' => $this->empresa->clientes()->value('id'), 'serie_id' => $this->empresa->series()->where('serie', 'B001')->value('id'),
+            'tipo_comprobante' => TipoComprobante::Boleta, 'serie' => 'B001', 'fecha_emision' => today(),
+            'estado' => EstadoComprobante::Borrador, 'user_id' => auth()->id(),
+        ]);
+
+        try {
+            $this->guias->emitir($this->borrador(['comprobante_id' => $borradorDeVenta->id]));
+            $this->fail('Debió rechazarla');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('comprobante_id', $e->errors());
+        }
     }
 }

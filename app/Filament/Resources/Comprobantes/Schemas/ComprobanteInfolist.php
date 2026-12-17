@@ -3,9 +3,11 @@
 namespace App\Filament\Resources\Comprobantes\Schemas;
 
 use App\Filament\Resources\Comprobantes\ComprobanteResource;
+use App\Filament\Resources\GuiasRemision\GuiaRemisionResource;
 use App\Filament\Resources\Ventas\VentaResource;
 use App\Models\Comprobante;
 use App\Models\ComprobanteItem;
+use App\Models\GuiaRemision;
 use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\RepeatableEntry\TableColumn;
 use Filament\Infolists\Components\TextEntry;
@@ -103,6 +105,22 @@ class ComprobanteInfolist
                                     ->formatStateUsing(fn ($state, ComprobanteItem $record) => $record->tipo_afectacion_igv->esGratuito() ? 'No se cobra' : number_format((float) $state, 2)),
                                 TextEntry::make('total')->numeric(decimalPlaces: 2)->weight('bold'),
                             ]),
+                    ]),
+
+                Section::make('Guías de remisión')
+                    ->columnSpanFull()
+                    ->visible(fn (Comprobante $record) => $record->guias()->exists())
+                    ->schema([
+                        RepeatableEntry::make('guias')->hiddenLabel()->table([
+                            TableColumn::make('Guía'),
+                            TableColumn::make('Traslado'),
+                            TableColumn::make('Estado'),
+                        ])->schema([
+                            TextEntry::make('numero')->color('primary')
+                                ->url(fn (GuiaRemision $record) => GuiaRemisionResource::getUrl('view', ['record' => $record])),
+                            TextEntry::make('fecha_inicio_traslado')->date('d/m/Y'),
+                            TextEntry::make('estado')->badge(),
+                        ]),
                     ]),
 
                 Section::make('Comunicación de baja')
