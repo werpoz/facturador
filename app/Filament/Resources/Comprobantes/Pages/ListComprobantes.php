@@ -27,8 +27,6 @@ class ListComprobantes extends ListRecords
 
     public function getTabs(): array
     {
-        $porAtender = [EstadoComprobante::Rechazado, EstadoComprobante::Error, EstadoComprobante::Pendiente];
-
         return [
             'todos' => Tab::make('Todos'),
             'aceptados' => Tab::make('Aceptados')
@@ -36,7 +34,7 @@ class ListComprobantes extends ListRecords
             'por-atender' => Tab::make('Por atender')
                 ->badge(fn () => ComprobanteResource::contarPorAtender())
                 ->badgeColor('danger')
-                ->modifyQueryUsing(fn (Builder $query) => $query->whereIn('estado', $porAtender)),
+                ->modifyQueryUsing(fn (Builder $query) => $query->porAtender()),
             'borradores' => Tab::make('Borradores')
                 ->modifyQueryUsing(fn (Builder $query) => $query->where('estado', EstadoComprobante::Borrador)),
             'anulados' => Tab::make('Anulados')

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Comprobantes\Schemas;
 
+use App\Filament\Resources\Comprobantes\ComprobanteResource;
 use App\Filament\Resources\Ventas\VentaResource;
 use App\Models\Comprobante;
 use Filament\Infolists\Components\RepeatableEntry;
@@ -39,6 +40,17 @@ class ComprobanteInfolist
                                 : 'Contado'),
                         TextEntry::make('referencia.numero')->label('Documento que modifica')
                             ->visible(fn (Comprobante $record) => $record->referencia !== null)
+                            ->columnSpan(2),
+                        TextEntry::make('reemplazo.numero')->label('Reemplazado por')
+                            ->color('primary')
+                            ->placeholder('-')
+                            ->url(fn (Comprobante $record) => $record->reemplazo ? ComprobanteResource::getUrl('view', ['record' => $record->reemplazo]) : null)
+                            ->visible(fn (Comprobante $record) => $record->reemplazo !== null)
+                            ->columnSpan(2),
+                        TextEntry::make('reemplazaA.numero')->label('Corrige al rechazado')
+                            ->color('primary')
+                            ->url(fn (Comprobante $record) => $record->reemplazaA ? ComprobanteResource::getUrl('view', ['record' => $record->reemplazaA]) : null)
+                            ->visible(fn (Comprobante $record) => $record->reemplazaA !== null)
                             ->columnSpan(2),
                         TextEntry::make('motivo_descripcion')->label('Motivo')
                             ->visible(fn (Comprobante $record) => $record->referencia !== null)

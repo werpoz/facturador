@@ -365,6 +365,26 @@ class FlujosTest extends TestCase
         $this->assertSame(EstadoComprobante::Rechazado, $original->refresh()->estado);
     }
 
+    public function test_un_rechazado_corregido_deja_de_contar_como_por_atender(): void
+    {
+        $sinCorregir = $this->factura();
+        $sinCorregir->update(['estado' => EstadoComprobante::Rechazado]);
+        $corregido = $this->factura();
+        $corregido->update(['estado' => EstadoComprobante::Rechazado]);
+
+        $this->assertSame(2, Comprobante::porAtender()->count());
+
+        $copia = $this->svc->duplicar($corregido);
+
+        $this->assertSame($corregido->id, $copia->reemplaza_a_id);
+        $this->assertSame($copia->id, $corregido->reemplazo->id);
+        $this->assertEqualsCanonicalizing([$sinCorregir->id], Comprobante::porAtender()->pluck('id')->all());
+
+        // Si la copia se emite y queda con error, es ella la que hay que atender
+        $copia->update(['estado' => EstadoComprobante::Error, 'correlativo' => 99]);
+        $this->assertEqualsCanonicalizing([$sinCorregir->id, $copia->id], Comprobante::porAtender()->pluck('id')->all());
+    }
+
     // ───────────────────────── Aislamiento entre empresas ─────────────────────────
 
     public function test_no_se_mezclan_datos_entre_empresas(): void

@@ -509,6 +509,7 @@ class EmisionService
                 'fecha_emision' => today(),
                 'intentos_envio' => 0,
                 'user_id' => $userId,
+                'reemplaza_a_id' => $original->id,
             ]);
             $copia->save();
 

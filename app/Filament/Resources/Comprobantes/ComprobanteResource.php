@@ -2,7 +2,6 @@
 
 namespace App\Filament\Resources\Comprobantes;
 
-use App\Enums\EstadoComprobante;
 use App\Enums\Permiso;
 use App\Filament\Concerns\AutorizaBorrado;
 use App\Filament\Concerns\EtiquetasEnEspanol;
@@ -95,7 +94,7 @@ class ComprobanteResource extends Resource
     {
         $n = Comprobante::query()
             ->where('empresa_id', Filament::getTenant()?->id)
-            ->whereIn('estado', [EstadoComprobante::Rechazado, EstadoComprobante::Error, EstadoComprobante::Pendiente])
+            ->porAtender()
             ->count();
 
         return $n ? (string) $n : null;

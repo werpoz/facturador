@@ -157,7 +157,7 @@ class ComprobantesTable
             ->color('warning')
             ->requiresConfirmation()
             ->modalDescription('Se creará un borrador nuevo con los mismos datos para que lo corrijas y lo emitas con otro número. El comprobante rechazado se conserva como historial.')
-            ->visible(fn (Comprobante $r) => $r->estado === EstadoComprobante::Rechazado && ComprobanteResource::puedeTrabajar($r))
+            ->visible(fn (Comprobante $r) => $r->estado === EstadoComprobante::Rechazado && ! $r->reemplazo()->exists() && ComprobanteResource::puedeTrabajar($r))
             ->action(function (Comprobante $record) {
                 $copia = app(EmisionService::class)->duplicar($record, auth()->id());
                 Notification::make()->success()->title('Borrador creado')->send();

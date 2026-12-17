@@ -11,9 +11,11 @@ use App\Models\Concerns\RegistraBitacora;
 use App\Observers\ComprobanteObserver;
 use App\Support\NumeroALetras;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 
 #[ObservedBy(ComprobanteObserver::class)]
@@ -114,7 +116,7 @@ class Comprobante extends Model
     protected $fillable = [
         'empresa_id', 'venta_id', 'cliente_id', 'serie_id', 'tipo_comprobante', 'serie', 'correlativo',
         'fecha_emision', 'fecha_vencimiento', 'moneda', 'forma_pago',
-        'comprobante_referencia_id', 'motivo_codigo', 'motivo_descripcion',
+        'comprobante_referencia_id', 'reemplaza_a_id', 'motivo_codigo', 'motivo_descripcion',
         'op_gravadas', 'op_exoneradas', 'op_inafectas', 'op_gratuitas', 'igv_gratuitas', 'igv', 'total',
         'estado', 'sunat_codigo', 'sunat_mensaje', 'hash',
         'enlace_pdf', 'enlace_xml', 'enlace_cdr', 'intentos_envio', 'enviado_at',
@@ -168,6 +170,26 @@ class Comprobante extends Model
     public function referencia(): BelongsTo
     {
         return $this->belongsTo(Comprobante::class, 'comprobante_referencia_id');
+    }
+
+    /** El rechazado que esta copia viene a corregir. */
+    public function reemplazaA(): BelongsTo
+    {
+        return $this->belongsTo(Comprobante::class, 'reemplaza_a_id');
+    }
+
+    /** La copia corregida de este rechazado, si ya existe. */
+    public function reemplazo(): HasOne
+    {
+        return $this->hasOne(Comprobante::class, 'reemplaza_a_id');
+    }
+
+    /** Lo que requiere acción del usuario: pendiente, con error, o rechazado que aún nadie corrigió. */
+    public function scopePorAtender(Builder $query): Builder
+    {
+        return $query->where(fn (Builder $q) => $q
+            ->whereIn('estado', [EstadoComprobante::Pendiente, EstadoComprobante::Error])
+            ->orWhere(fn (Builder $r) => $r->where('estado', EstadoComprobante::Rechazado)->whereDoesntHave('reemplazo')));
     }
 
     public function items(): HasMany

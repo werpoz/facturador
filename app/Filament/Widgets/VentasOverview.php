@@ -2,7 +2,6 @@
 
 namespace App\Filament\Widgets;
 
-use App\Enums\EstadoComprobante;
 use App\Enums\EstadoVenta;
 use App\Filament\Resources\Comprobantes\ComprobanteResource;
 use App\Filament\Resources\Ventas\VentaResource;
@@ -46,7 +45,7 @@ class VentasOverview extends StatsOverviewWidget
 
         $porAtender = Comprobante::query()
             ->where('empresa_id', Filament::getTenant()?->id)
-            ->whereIn('estado', [EstadoComprobante::Rechazado, EstadoComprobante::Error, EstadoComprobante::Pendiente])
+            ->porAtender()
             ->count();
 
         return [
