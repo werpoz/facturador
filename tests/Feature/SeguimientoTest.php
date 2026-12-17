@@ -155,4 +155,18 @@ class SeguimientoTest extends TestCase
         $this->assertStringContainsString('Conserva su número', $texto);
         $this->assertStringNotContainsString('Se asignará el número correlativo', $texto);
     }
+
+    public function test_el_detalle_rotula_la_afectacion_y_no_muestra_igv_en_lineas_gratuitas(): void
+    {
+        $c = $this->emitirPendiente();
+        Comprobante::sinProteccion(fn () => $c->items()->update(['tipo_afectacion_igv' => '11']));
+        Filament::setCurrentPanel('admin');
+        Filament::setTenant($this->empresa);
+        Filament::bootCurrentPanel();
+
+        Livewire::test(ViewComprobante::class, ['record' => $c->getRouteKey()])
+            ->assertSee('Afectación')
+            ->assertSee('Gratuito (retiro por premio)')
+            ->assertSee('No se cobra');
+    }
 }

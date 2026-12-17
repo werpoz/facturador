@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Comprobantes\Schemas;
 use App\Filament\Resources\Comprobantes\ComprobanteResource;
 use App\Filament\Resources\Ventas\VentaResource;
 use App\Models\Comprobante;
+use App\Models\ComprobanteItem;
 use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\RepeatableEntry\TableColumn;
 use Filament\Infolists\Components\TextEntry;
@@ -84,6 +85,7 @@ class ComprobanteInfolist
                                 TableColumn::make('Descripción'),
                                 TableColumn::make('Unidad'),
                                 TableColumn::make('Cantidad'),
+                                TableColumn::make('Afectación'),
                                 TableColumn::make('P. unitario'),
                                 TableColumn::make('IGV'),
                                 TableColumn::make('Total'),
@@ -92,8 +94,13 @@ class ComprobanteInfolist
                                 TextEntry::make('descripcion'),
                                 TextEntry::make('unidad_medida')->formatStateUsing(fn ($state) => $state->value),
                                 TextEntry::make('cantidad')->numeric(decimalPlaces: 2),
+                                TextEntry::make('tipo_afectacion_igv')->badge()
+                                    ->formatStateUsing(fn ($state) => $state->getLabel())
+                                    ->color(fn ($state) => $state->esGratuito() ? 'warning' : 'gray'),
                                 TextEntry::make('precio_unitario')->numeric(decimalPlaces: 2),
-                                TextEntry::make('igv')->numeric(decimalPlaces: 2),
+                                // En una línea gratuita el IGV no se cobra: se dice, en vez de mostrar un monto que no suma
+                                TextEntry::make('igv')
+                                    ->formatStateUsing(fn ($state, ComprobanteItem $record) => $record->tipo_afectacion_igv->esGratuito() ? 'No se cobra' : number_format((float) $state, 2)),
                                 TextEntry::make('total')->numeric(decimalPlaces: 2)->weight('bold'),
                             ]),
                     ]),
