@@ -430,6 +430,9 @@ class EmisionService
                 $errores['comprobante_referencia_id'] = 'Solo se pueden emitir notas sobre facturas o boletas.';
             } elseif (! in_array($ref->estado, [EstadoComprobante::Aceptado, EstadoComprobante::Observado], true)) {
                 $errores['comprobante_referencia_id'] = 'El comprobante de referencia debe estar aceptado por SUNAT.';
+            } elseif (app(BajaService::class)->bajaActiva($ref)) {
+                // Anular por baja y por nota a la vez dejaría el documento anulado dos veces
+                $errores['comprobante_referencia_id'] = 'El comprobante de referencia tiene una comunicación de baja en curso: espera su resultado antes de emitir una nota.';
             } else {
                 if ($ref->serie[0] !== $c->serie[0]) {
                     $errores['serie_id'] = 'La serie de la nota debe empezar con la misma letra que el comprobante de referencia ('.$ref->serie[0].').';

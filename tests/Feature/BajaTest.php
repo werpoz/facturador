@@ -299,4 +299,34 @@ class BajaTest extends TestCase
         // Con la baja en curso ya no se ofrece otra
         Livewire::test(ViewComprobante::class, ['record' => $factura->getRouteKey()])->assertActionHidden('baja');
     }
+
+    public function test_con_una_baja_en_curso_no_se_puede_emitir_una_nota_sobre_la_misma_factura(): void
+    {
+        $factura = $this->emitida();
+        $baja = $this->bajas->solicitar($factura, 'Error en el RUC del cliente', auth()->id());
+
+        $nota = $this->empresa->comprobantes()->create([
+            'cliente_id' => $factura->cliente_id, 'serie_id' => $this->empresa->series()->where('serie', 'FC01')->value('id'),
+            'tipo_comprobante' => TipoComprobante::NotaCredito, 'serie' => 'FC01', 'fecha_emision' => today(),
+            'estado' => EstadoComprobante::Borrador, 'comprobante_referencia_id' => $factura->id,
+            'motivo_codigo' => '06', 'motivo_descripcion' => 'Devolución total',
+        ]);
+        $p = $this->empresa->productos()->where('codigo', 'P002')->firstOrFail();
+        $nota->items()->create([
+            'producto_id' => $p->id, 'descripcion' => $p->descripcion, 'unidad_medida' => $p->unidad_medida, 'cantidad' => 2,
+            'precio_unitario' => $p->precioConIgv(), 'tipo_afectacion_igv' => $p->tipo_afectacion_igv,
+            'valor_unitario' => 0, 'valor_venta' => 0, 'igv' => 0, 'total' => 0,
+        ]);
+
+        try {
+            $this->emision->emitir($nota);
+            $this->fail('Debió bloquear la nota');
+        } catch (ValidationException $e) {
+            $this->assertStringContainsString('comunicación de baja en curso', implode(' ', collect($e->errors())->flatten()->all()));
+        }
+
+        // Rechazada la baja, la nota vuelve a ser posible
+        $baja->update(['estado' => EstadoBaja::Rechazada]);
+        $this->assertSame(EstadoComprobante::Pendiente, $this->emision->emitir($nota)->refresh()->estado);
+    }
 }
