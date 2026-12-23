@@ -7,6 +7,7 @@ use App\Enums\EstadoVenta;
 use App\Enums\TipoComprobante;
 use App\Models\Comprobante;
 use App\Models\Venta;
+use App\Support\Secuencia;
 use Brick\Math\BigDecimal;
 use Illuminate\Support\Facades\DB;
 
@@ -139,7 +140,7 @@ class VentaService
     private function crear(Comprobante $c): Venta
     {
         return DB::transaction(function () use ($c) {
-            $numero = $this->siguienteNumero($c->empresa_id);
+            $numero = Secuencia::siguiente($c->empresa_id, 'venta');
 
             $venta = new Venta;
             $venta->forceFill([
@@ -154,23 +155,5 @@ class VentaService
 
             return $venta;
         }, attempts: 3);
-    }
-
-    /**
-     * Siguiente número interno de venta de la empresa. Debe llamarse dentro de una transacción.
-     * El UPDATE bloquea solo la fila del contador: dos ventas simultáneas no toman el mismo número
-     * y, como el contador nunca retrocede, un número no se reutiliza aunque se elimine su borrador.
-     */
-    private function siguienteNumero(int $empresaId): int
-    {
-        $contador = DB::table('secuencias')->where('empresa_id', $empresaId)->where('nombre', 'venta');
-
-        if ($contador->increment('valor') === 0) {
-            // Empresa sin contador todavía: se crea (si otro proceso lo creó a la vez, se ignora) y se incrementa
-            DB::table('secuencias')->insertOrIgnore(['empresa_id' => $empresaId, 'nombre' => 'venta', 'valor' => 0]);
-            $contador->increment('valor');
-        }
-
-        return (int) $contador->value('valor');
     }
 }

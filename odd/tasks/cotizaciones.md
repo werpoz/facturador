@@ -1,0 +1,30 @@
+# Cotizaciones
+
+Rama: feat/cotizaciones (desde feat/sucursales-y-precio-sin-igv) · Entrega: commits por unidad (sin push) · Pruebas: `docker compose run --rm --no-deps app php artisan test`
+Espejo en Engram: pendiente (el control del modo automático no pudo revisar `mem_save`).
+
+## Specs
+
+- S1. "esto tambien genera un pdf porfavor": hoja imprimible igual que la vista previa de comprobantes (A4 y ticket); el PDF sale de "Guardar como PDF" del navegador, sin librería nueva. Marca visible de que no es un comprobante de pago.
+- S2. "laversion de vista previa , me gusta": vista previa en panel lateral desde el listado.
+- S3. "una cotizacion no se puede editar se vuelve a generar , osea se quema el numero": correlativo propio por empresa (COT-000001), inmutable al guardar, no se borra.
+- S4. "se puede partir de una ya hecha": "Nueva versión" (la original queda reemplazada y ya no se convierte) y "Duplicar" (la original sigue vigente). Ambas muestran "Basada en COT-000012".
+- S5. "copiados y con referencia  no actualizados o actulizados manual ya que se debe respetar el precio en ese momento": al partir de otra se copian los precios sin actualizarlos con el catálogo; se pueden editar a mano antes de guardar.
+- S6. Convertir a boleta o factura crea un borrador con los precios cotizados. No se puede convertir dos veces. Si está vencida, avisa.
+- S7. Validez de 15 días por defecto, editable. Sin SUNAT, sin stock, sin caja. Estado manual "Rechazada".
+
+Supuestos (propuestos, no pedidos): quien no puede gestionar productos usa precios del catálogo, salvo los de la cotización de origen mientras esté vigente; una vencida solo la convierte o copia con precios antiguos quien gestiona productos.
+
+## Tasks
+
+- [x] T1 · datos y servicio (crear, numerar, inmutabilidad, convertir) · S3, S5, S6, S7 · inline · 271 pruebas pasan (antes 262)
+- [ ] T2 · pantallas, hoja imprimible y vista previa · S1, S2, S4 · inline
+
+## Log
+
+- L1 (2026-12-22): "bien el proyecto ahoram mismo siento que faltan cotizaciones que opinas de esa feature para el proyecto"
+- L2: "esto tambien genera un pdf porfavor una cotizacion no se puede editar se vuelve a generar , osea se quema el numero pero se puede partir de una ya hecha que te parece"
+- L3: "laversion de vista previa , me gusta revisa bien , por que si lo hay  , copiados y con referencia  no actualizados o actulizados manual ya que se debe respetar el precio en ese momento creo yo"
+- L4: "hagamos la feature porfavor , algo mas que se me este pasando"
+- Hallazgo: `EmisionService::validar` rechaza precios distintos del catálogo para quien no gestiona productos; un borrador convertido necesita aceptar los precios de su cotización.
+- Línea base: 262 pasan. T1: 271 pasan; las 9 pruebas nuevas se escribieron después del código (sin RED previo).

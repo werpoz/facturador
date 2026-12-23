@@ -34,6 +34,11 @@ class Cliente extends Model
         return $this->hasMany(Comprobante::class);
     }
 
+    public function cotizaciones(): HasMany
+    {
+        return $this->hasMany(Cotizacion::class);
+    }
+
     public function getEtiquetaAttribute(): string
     {
         return "{$this->numero_documento} - {$this->razon_social}";

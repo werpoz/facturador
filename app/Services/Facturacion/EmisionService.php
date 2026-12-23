@@ -518,7 +518,14 @@ class EmisionService
         $productos = Producto::query()->where('empresa_id', $c->empresa_id)
             ->whereIn('id', $c->items->pluck('producto_id')->filter())->get()->keyBy('id');
 
+        // A document born from a quote keeps the quoted prices
+        $cotizados = $c->cotizacion?->items ?? collect();
+
         foreach ($c->items as $item) {
+            if ($cotizados->contains(fn ($q) => $q->mismoPrecio($item->producto_id, $item->descripcion, (string) $item->precio_unitario, $item->tipo_afectacion_igv))) {
+                continue;
+            }
+
             $p = $item->producto_id ? $productos->get($item->producto_id) : null;
 
             if (! $p) {

@@ -113,6 +113,12 @@ class Comprobante extends Model
         return mb_strtolower($this->tipo_comprobante->getLabel()).' '.$this->numero;
     }
 
+    /** The quote this document was created from, if any */
+    public function cotizacion(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(Cotizacion::class);
+    }
+
     protected $fillable = [
         'empresa_id', 'venta_id', 'cliente_id', 'serie_id', 'tipo_comprobante', 'serie', 'correlativo',
         'fecha_emision', 'fecha_vencimiento', 'moneda', 'forma_pago',
