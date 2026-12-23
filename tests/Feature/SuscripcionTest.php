@@ -7,6 +7,10 @@ use App\Enums\ModalidadTraslado;
 use App\Enums\MotivoTraslado;
 use App\Enums\Permiso;
 use App\Enums\TipoComprobante;
+use App\Filament\Resources\Comprobantes\Pages\CreateComprobante;
+use App\Filament\Resources\Series\SerieResource;
+use App\Filament\Resources\Sucursales\SucursalResource;
+use App\Filament\Resources\Usuarios\UsuarioResource;
 use App\Models\Comprobante;
 use App\Models\Empresa;
 use App\Models\Suscripcion;
@@ -20,6 +24,7 @@ use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 class SuscripcionTest extends TestCase
@@ -187,5 +192,59 @@ class SuscripcionTest extends TestCase
         $s->update(['vence' => today()->subDay()]);
         $this->assertTrue($aviso()['bloqueado']);
         $this->get(Filament::getPanel('admin')->getUrl($this->empresa))->assertOk()->assertSee('Solo lectura.');
+    }
+
+    public function test_en_solo_lectura_no_se_duplica_un_rechazado(): void
+    {
+        $s = $this->suscribir(['limite_documentos' => 5]);
+        $c = $this->emitir($this->borrador());
+        Comprobante::sinProteccion(fn () => $c->forceFill(['estado' => 'rechazado'])->save());
+        $s->update(['vence' => today()->subDay()]);
+
+        try {
+            app(EmisionService::class)->duplicar($c->fresh());
+            $this->fail('No debió duplicar.');
+        } catch (ValidationException) {
+            $this->assertSame(1, Comprobante::count());
+        }
+    }
+
+    public function test_en_solo_lectura_se_puede_anular_con_nota_de_credito(): void
+    {
+        $s = $this->suscribir(['limite_documentos' => 5]);
+        $boleta = $this->emitir($this->borrador())->fresh();
+        $s->update(['vence' => today()->subDay()]);
+        Filament::bootCurrentPanel();
+
+        Livewire::withQueryParams(['referencia' => $boleta->id])->test(CreateComprobante::class)
+            ->assertOk()
+            ->fillForm(['motivo_codigo' => '01', 'motivo_descripcion' => 'Anulación'])
+            ->call('guardarYEmitir')->assertHasNoFormErrors();
+
+        $nota = Comprobante::where('tipo_comprobante', TipoComprobante::NotaCredito)->sole();
+        $this->assertNotNull($nota->correlativo);
+    }
+
+    public function test_en_solo_lectura_no_se_guarda_un_borrador_de_venta(): void
+    {
+        $this->suscribir(['vence' => today()->subDay(), 'inicio' => today()->subMonth()]);
+        Filament::bootCurrentPanel();
+        $serie = $this->empresa->series()->where('tipo_comprobante', TipoComprobante::Boleta)->firstOrFail();
+
+        Livewire::test(CreateComprobante::class)
+            ->fillForm(['tipo_comprobante' => TipoComprobante::Boleta, 'serie_id' => $serie->id, 'cliente_id' => $this->empresa->clientes()->value('id')])
+            ->call('create');
+
+        $this->assertSame(0, Comprobante::count());
+    }
+
+    public function test_en_solo_lectura_se_consultan_series_sucursales_y_usuarios_sin_modificarlos(): void
+    {
+        $this->suscribir(['vence' => today()->subDay(), 'inicio' => today()->subMonth()]);
+
+        foreach ([SerieResource::class, SucursalResource::class, UsuarioResource::class] as $recurso) {
+            $this->assertTrue($recurso::canViewAny(), $recurso);
+            $this->assertFalse($recurso::canCreate(), $recurso);
+        }
     }
 }

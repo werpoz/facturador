@@ -36,6 +36,14 @@ class Permisos
         return app(ControlPlan::class)->motivoSoloLectura($empresa) === null;
     }
 
+    /** Read-only by subscription, but the user's role still allows voiding with a credit note. */
+    public static function soloNotasDeCredito(): bool
+    {
+        return ! static::puede(Permiso::EmitirVentas)
+            && static::puedePorRol(Permiso::EmitirVentas)
+            && static::puede(Permiso::EmitirNotas);
+    }
+
     /** The user's role only, ignoring the subscription: for finishing documents already numbered. */
     public static function puedePorRol(Permiso $permiso, ?Empresa $empresa = null): bool
     {

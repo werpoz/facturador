@@ -42,7 +42,7 @@ class SucursalResource extends Resource
 
     public static function canViewAny(): bool
     {
-        return Permisos::puede(Permiso::GestionarSeries);
+        return Permisos::puedePorRol(Permiso::GestionarSeries);
     }
 
     public static function canCreate(): bool

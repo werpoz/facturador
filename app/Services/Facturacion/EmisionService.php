@@ -99,7 +99,10 @@ class EmisionService
             }
 
             if ($primeraVez) {
-                app(ControlPlan::class)->exigirPuedeEmitir($c->empresa);
+                // A credit note voids or reduces a sale: never held back by the subscription
+                if ($c->tipo_comprobante !== TipoComprobante::NotaCredito) {
+                    app(ControlPlan::class)->exigirPuedeEmitir($c->empresa);
+                }
                 $this->recalcular($c); // en un reintento ya está congelado: no se recalcula
             }
             $this->validar($c);
@@ -566,6 +569,8 @@ class EmisionService
     /** Crea un borrador nuevo copiando un comprobante (útil cuando SUNAT rechazó el original). */
     public function duplicar(Comprobante $original, ?int $userId = null): Comprobante
     {
+        Permisos::exigir($original->tipo_comprobante->esNota() ? Permiso::EmitirNotas : Permiso::EmitirVentas, $original->empresa);
+
         return DB::transaction(function () use ($original, $userId) {
             $copia = $original->replicate([
                 'correlativo', 'estado', 'sunat_codigo', 'sunat_mensaje', 'hash',

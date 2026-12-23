@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Comprobantes\Pages\Concerns;
 
 use App\Enums\Permiso;
+use App\Enums\TipoComprobante;
 use App\Services\Facturacion\EmisionService;
 use App\Support\Permisos;
 use Filament\Facades\Filament;
@@ -17,6 +18,10 @@ trait PreparaDatosComprobante
         $serie = Filament::getTenant()->series()->findOrFail($data['serie_id']);
         if ($serie->tipo_comprobante->esNota()) {
             Permisos::exigir(Permiso::EmitirNotas, mensaje: 'Solo un administrador puede crear notas de crédito o débito.');
+        }
+
+        if ($serie->tipo_comprobante !== TipoComprobante::NotaCredito && Permisos::soloNotasDeCredito()) {
+            Permisos::exigir(Permiso::EmitirVentas);
         }
 
         $data['serie'] = $serie->serie;

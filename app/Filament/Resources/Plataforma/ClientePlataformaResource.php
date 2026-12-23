@@ -117,7 +117,8 @@ class ClientePlataformaResource extends Resource
             ->schema([
                 Select::make('plan_id')
                     ->label('Plan')
-                    ->options(fn () => Plan::query()->where('activo', true)->pluck('nombre', 'id'))
+                    ->options(fn (Empresa $record) => Plan::query()->where('activo', true)
+                        ->orWhere('id', $record->suscripcion?->plan_id)->pluck('nombre', 'id'))
                     ->helperText('Copia sus valores; puedes ajustarlos para este cliente.')
                     ->live()
                     ->afterStateUpdated(function (Set $set, $state) {

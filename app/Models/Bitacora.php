@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Filament\Facades\Filament;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use LogicException;
@@ -52,7 +53,14 @@ class Bitacora extends Model
             'cambios' => $cambios ?: null,
             'ip' => app()->runningInConsole() ? null : request()->ip(),
         ]);
-        $registro->save();
+        // The panel's tenancy hook reassigns new records to the current company: an entry about
+        // another company (platform screens) must be written without it, or it leaks across.
+        $actual = Filament::getTenant()?->getKey();
+        if ($actual !== null && $registro->empresa_id !== null && (int) $registro->empresa_id !== (int) $actual) {
+            static::withoutEvents(fn () => $registro->save());
+        } else {
+            $registro->save();
+        }
 
         return $registro;
     }

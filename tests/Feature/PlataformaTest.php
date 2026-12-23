@@ -8,6 +8,7 @@ use App\Filament\Resources\Plataforma\Pages\ListClientesPlataforma;
 use App\Filament\Resources\Plataforma\PlanResource;
 use App\Filament\Resources\Usuarios\Pages\ManageUsuarios;
 use App\Models\Empresa;
+use App\Models\Plan;
 use App\Models\Suscripcion;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
@@ -120,5 +121,26 @@ class PlataformaTest extends TestCase
             ->assertHasFormErrors(['email']);
 
         $this->assertNull(User::where('email', 'nuevo@demo.pe')->first());
+    }
+
+    public function test_el_historial_de_otra_empresa_no_se_filtra_a_la_actual(): void
+    {
+        $otra = $this->otraEmpresa();
+
+        Livewire::test(ListClientesPlataforma::class)
+            ->callAction(TestAction::make('suscripcion')->table($otra), ['precio' => 45]);
+
+        $log = DB::table('bitacora')->where('modelo_tipo', 'Suscripcion')->sole();
+        $this->assertSame($otra->id, (int) $log->empresa_id);
+    }
+
+    public function test_se_puede_guardar_con_un_plan_desactivado(): void
+    {
+        $plan = Plan::create(['nombre' => 'Viejo', 'activo' => false]);
+        $this->suscripcion($this->empresa, ['plan_id' => $plan->id]);
+
+        Livewire::test(ListClientesPlataforma::class)
+            ->callAction(TestAction::make('suscripcion')->table($this->empresa), ['precio' => 45])
+            ->assertHasNoFormErrors();
     }
 }

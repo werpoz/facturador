@@ -24,3 +24,4 @@ Supuestos (propuestos, no pedidos): empresa sin suscripción sigue sin límites;
 - L1 (2026-12-23): "venderlos como un saas , yo le doy acceso y este puede utilizarlo , fijate en buho un facturador de peru"
 - L2: "que sea por opcion algunas clientes cobrar el excedente y otros dejarlos en solo lectura hasta que paguen"
 - L3: "que el topo sea custom,  si el proovedor cobra las gruias de remision"
+- Verificación independiente: 4 bloqueantes (bitácora de otra empresa, duplicar en solo lectura, anular con nota de crédito, series/sucursales/usuarios ocultos). Corregidos con pruebas en RED y luego GREEN; 301 pasan. Las notas de crédito no las frena la suscripción (sí cuentan para el consumo). Risk: item 2 (permisos), item 3 (emisión y permisos compartidos).

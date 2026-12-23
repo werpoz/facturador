@@ -61,7 +61,7 @@ class ComprobanteResource extends Resource
 
     public static function canCreate(): bool
     {
-        return Permisos::puede(Permiso::EmitirVentas);
+        return Permisos::puede(Permiso::EmitirVentas) || Permisos::soloNotasDeCredito();
     }
 
     /** Solo los borradores se pueden editar o borrar: lo emitido es inmutable. */

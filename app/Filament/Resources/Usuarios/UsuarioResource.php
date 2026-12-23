@@ -48,22 +48,22 @@ class UsuarioResource extends Resource
 
     public static function canViewAny(): bool
     {
-        return Permisos::puede(Permiso::GestionarUsuarios);
+        return Permisos::puedePorRol(Permiso::GestionarUsuarios);
     }
 
     public static function canCreate(): bool
     {
-        return static::canViewAny();
+        return Permisos::puede(Permiso::GestionarUsuarios);
     }
 
     public static function canEdit(Model $record): bool
     {
-        return static::canViewAny();
+        return Permisos::puede(Permiso::GestionarUsuarios);
     }
 
     public static function canDelete(Model $record): bool
     {
-        return static::canViewAny();
+        return Permisos::puede(Permiso::GestionarUsuarios);
     }
 
     public static function form(Schema $schema): Schema
