@@ -1,11 +1,11 @@
 <?php
 
-namespace App\Filament\Resources\Plataforma;
+namespace App\Filament\Backoffice\Resources;
 
 use App\Enums\AlExceder;
 use App\Filament\Concerns\EtiquetasEnEspanol;
 use App\Filament\Concerns\SoloPlataforma;
-use App\Filament\Resources\Plataforma\Pages\ListClientesPlataforma;
+use App\Filament\Backoffice\Resources\Pages\ListClientesPlataforma;
 use App\Models\Empresa;
 use App\Models\Plan;
 use App\Services\Plataforma\ControlPlan;
@@ -19,7 +19,6 @@ use Filament\Schemas\Components\Utilities\Set;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
-use UnitEnum;
 
 /** The platform owner's view of every company: plan, usage and payments. */
 class ClientePlataformaResource extends Resource
@@ -28,11 +27,7 @@ class ClientePlataformaResource extends Resource
 
     protected static ?string $model = Empresa::class;
 
-    protected static ?string $slug = 'plataforma/empresas';
-
-    protected static bool $isScopedToTenant = false;
-
-    protected static string|UnitEnum|null $navigationGroup = 'Plataforma';
+    protected static ?string $slug = 'empresas';
 
     protected static ?string $navigationLabel = 'Empresas y pagos';
 

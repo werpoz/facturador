@@ -5,13 +5,11 @@ namespace App\Filament\Resources\Usuarios\Pages;
 use App\Filament\Resources\Usuarios\UsuarioResource;
 use App\Models\Membresia;
 use App\Models\User;
-use App\Notifications\InvitacionUsuario;
 use App\Services\Plataforma\ControlPlan;
+use App\Services\Usuarios\InvitaUsuario;
 use Filament\Actions\CreateAction;
 use Filament\Facades\Filament;
 use Filament\Resources\Pages\ManageRecords;
-use Illuminate\Support\Facades\Password;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class ManageUsuarios extends ManageRecords
@@ -50,13 +48,7 @@ class ManageUsuarios extends ManageRecords
                             ]);
                         }
 
-                        // La cuenta nace con una contraseña aleatoria que nadie conoce. El dueño del correo
-                        // crea la suya desde el enlace que recibe: así un administrador no puede "preparar"
-                        // una cuenta ajena con una clave que él sepa y esperar a que otra empresa la agregue.
-                        $user = User::create(['name' => $data['nombre'], 'email' => $email, 'password' => Str::password(40)]);
-
-                        $token = Password::broker(Filament::getAuthPasswordBroker())->createToken($user);
-                        $user->notify(new InvitacionUsuario(Filament::getResetPasswordUrl($token, $user), $empresa->getFilamentName()));
+                        $user = app(InvitaUsuario::class)->crear($email, $data['nombre'], $empresa);
                     }
 
                     return $empresa->membresias()->create(['user_id' => $user->id, 'rol' => $data['rol']]);

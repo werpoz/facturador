@@ -61,7 +61,7 @@ class User extends Authenticatable implements FilamentUser, HasDefaultTenant, Ha
 
     public function canAccessPanel(Panel $panel): bool
     {
-        return true;
+        return $panel->getId() !== 'backoffice' || (bool) $this->es_superadmin;
     }
 
     public function getTenants(Panel $panel): Collection

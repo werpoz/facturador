@@ -27,3 +27,4 @@ Supuestos (propuestos, no pedidos): empresa sin suscripción sigue sin límites;
 - Verificación independiente: 4 bloqueantes (bitácora de otra empresa, duplicar en solo lectura, anular con nota de crédito, series/sucursales/usuarios ocultos). Corregidos con pruebas en RED y luego GREEN; 301 pasan. Las notas de crédito no las frena la suscripción (sí cuentan para el consumo). Risk: item 2 (permisos), item 3 (emisión y permisos compartidos).
 - Recheck: B1-B4 corregidos; el arreglo de B3 dejaba crear clientes en solo lectura, corregido; 302 pasan.
 - Pendiente (no bloqueante): probar el tope con dos ventas simultáneas en MariaDB; el límite de usuarios no tiene bloqueo; el excedente solo muestra el periodo anterior, aunque ya esté cobrado.
+- L4: "pense que seria algo como a http://127.0.0.1:8000/backoffice" y "si porfavor": panel aparte en /backoffice (solo superadmin) con alta de empresa y administrador en un paso. 305 pasan. Risk: item 2 (acceso a un panel nuevo).

@@ -1,10 +1,10 @@
 <?php
 
-namespace App\Filament\Resources\Plataforma;
+namespace App\Filament\Backoffice\Resources;
 
 use App\Filament\Concerns\EtiquetasEnEspanol;
 use App\Filament\Concerns\SoloPlataforma;
-use App\Filament\Resources\Plataforma\Pages\ManagePlanes;
+use App\Filament\Backoffice\Resources\Pages\ManagePlanes;
 use App\Models\Plan;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
@@ -15,7 +15,6 @@ use Filament\Schemas\Schema;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
-use UnitEnum;
 
 class PlanResource extends Resource
 {
@@ -23,11 +22,7 @@ class PlanResource extends Resource
 
     protected static ?string $model = Plan::class;
 
-    protected static ?string $slug = 'plataforma/planes';
-
-    protected static bool $isScopedToTenant = false;
-
-    protected static string|UnitEnum|null $navigationGroup = 'Plataforma';
+    protected static ?string $slug = 'planes';
 
     protected static ?string $navigationLabel = 'Planes';
 

@@ -3,19 +3,21 @@
 namespace Tests\Feature;
 
 use App\Enums\AlExceder;
-use App\Filament\Resources\Plataforma\ClientePlataformaResource;
-use App\Filament\Resources\Plataforma\Pages\ListClientesPlataforma;
-use App\Filament\Resources\Plataforma\PlanResource;
+use App\Filament\Backoffice\Resources\ClientePlataformaResource;
+use App\Filament\Backoffice\Resources\Pages\ListClientesPlataforma;
+use App\Filament\Backoffice\Resources\PlanResource;
 use App\Filament\Resources\Usuarios\Pages\ManageUsuarios;
 use App\Models\Empresa;
 use App\Models\Plan;
 use App\Models\Suscripcion;
 use App\Models\User;
+use App\Notifications\InvitacionUsuario;
 use Database\Seeders\DatabaseSeeder;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -36,8 +38,8 @@ class PlataformaTest extends TestCase
     private function como(string $email): void
     {
         $this->actingAs(User::where('email', $email)->firstOrFail());
-        Filament::setCurrentPanel('admin');
-        Filament::setTenant($this->empresa);
+        Filament::setCurrentPanel('backoffice');
+        Filament::setTenant(null);
         Filament::bootCurrentPanel();
     }
 
@@ -116,6 +118,10 @@ class PlataformaTest extends TestCase
         // The demo company already has two users besides the platform owner
         $this->suscripcion($this->empresa, ['limite_usuarios' => 2]);
 
+        Filament::setCurrentPanel('admin');
+        Filament::setTenant($this->empresa);
+        Filament::bootCurrentPanel();
+
         Livewire::test(ManageUsuarios::class)
             ->callAction('create', ['email' => 'nuevo@demo.pe', 'nombre' => 'Nuevo', 'rol' => 'vendedor'])
             ->assertHasFormErrors(['email']);
@@ -142,5 +148,35 @@ class PlataformaTest extends TestCase
         Livewire::test(ListClientesPlataforma::class)
             ->callAction(TestAction::make('suscripcion')->table($this->empresa), ['precio' => 45])
             ->assertHasNoFormErrors();
+    }
+
+    public function test_el_backoffice_es_una_direccion_aparte_solo_para_el_superadmin(): void
+    {
+        $this->get('/backoffice/empresas')->assertOk()->assertSee('Empresas y pagos');
+        $this->get('/backoffice/planes')->assertOk();
+        $this->get("/admin/{$this->empresa->ruc}/plataforma/empresas")->assertNotFound();
+
+        $this->actingAs(User::where('email', 'vendedor@demo.pe')->firstOrFail());
+        $this->get('/backoffice/empresas')->assertForbidden();
+    }
+
+    public function test_crea_una_empresa_con_su_administrador_en_un_paso(): void
+    {
+        Notification::fake();
+
+        Livewire::test(ListClientesPlataforma::class)
+            ->callAction('nuevaEmpresa', [
+                'ruc' => '20100070970', 'razon_social' => 'CLIENTE NUEVO SAC', 'regimen_tributario' => 'mype',
+                'pse_proveedor' => 'fake', 'pse_entorno' => 'beta',
+                'admin_email' => 'Dueno@cliente.pe', 'admin_nombre' => 'Dueño',
+            ])
+            ->assertHasNoFormErrors();
+
+        $empresa = Empresa::where('ruc', '20100070970')->sole();
+        $usuario = User::where('email', 'dueno@cliente.pe')->sole();
+        $this->assertSame([$usuario->id], $empresa->users()->pluck('users.id')->all(), 'El superadmin no ocupa un cupo');
+        $this->assertSame(7, DB::table('series')->where('empresa_id', $empresa->id)->count());
+        $this->assertSame(1, DB::table('clientes')->where('empresa_id', $empresa->id)->count());
+        Notification::assertSentTo($usuario, InvitacionUsuario::class);
     }
 }

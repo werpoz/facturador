@@ -1,8 +1,8 @@
 <?php
 
-namespace App\Filament\Resources\Plataforma\Pages;
+namespace App\Filament\Backoffice\Resources\Pages;
 
-use App\Filament\Resources\Plataforma\PlanResource;
+use App\Filament\Backoffice\Resources\PlanResource;
 use Filament\Actions\CreateAction;
 use Filament\Resources\Pages\ManageRecords;
 
