@@ -24,6 +24,7 @@ class ControlPlan
     public function documentos(int $empresaId, Carbon $desde, ?Carbon $hasta = null): int
     {
         return collect([Comprobante::class, GuiaRemision::class])->sum(fn (string $modelo) => $modelo::query()
+            ->withoutGlobalScopes() // the platform panel counts companies other than the current tenant
             ->where('empresa_id', $empresaId)
             ->whereNotNull('correlativo')
             ->where('emitido_at', '>=', $desde)
@@ -39,6 +40,27 @@ class ControlPlan
     public function excedentes(Suscripcion $s): int
     {
         return $s->limite_documentos === null ? 0 : max(0, $this->usados($s) - $s->limite_documentos);
+    }
+
+    /** Excess documents of the last closed monthly period, which is what gets charged. */
+    public function excedentesDelPeriodoAnterior(Suscripcion $s): int
+    {
+        $actual = $s->inicioDelPeriodo();
+        if ($s->limite_documentos === null || $s->al_exceder !== AlExceder::Cobrar || $actual->lte($s->inicio)) {
+            return 0;
+        }
+
+        $anterior = $s->inicioDelPeriodo($actual->copy()->subDay());
+
+        return max(0, $this->documentos($s->empresa_id, $anterior, $actual) - $s->limite_documentos);
+    }
+
+    /** Whether the plan allows one more user. Platform owners do not count. */
+    public function puedeAgregarUsuario(Empresa $empresa): bool
+    {
+        $limite = $this->suscripcion($empresa)?->limite_usuarios;
+
+        return $limite === null || $empresa->users()->where('es_superadmin', false)->count() < $limite;
     }
 
     /** Why the company is read-only, or null if it can work normally. */

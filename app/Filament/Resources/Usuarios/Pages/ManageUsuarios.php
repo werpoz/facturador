@@ -6,6 +6,7 @@ use App\Filament\Resources\Usuarios\UsuarioResource;
 use App\Models\Membresia;
 use App\Models\User;
 use App\Notifications\InvitacionUsuario;
+use App\Services\Plataforma\ControlPlan;
 use Filament\Actions\CreateAction;
 use Filament\Facades\Filament;
 use Filament\Resources\Pages\ManageRecords;
@@ -32,6 +33,13 @@ class ManageUsuarios extends ManageRecords
                     if ($user && $empresa->membresias()->where('user_id', $user->id)->exists()) {
                         throw ValidationException::withMessages([
                             'mountedActions.0.data.email' => 'Ese usuario ya tiene acceso a esta empresa.',
+                        ]);
+                    }
+
+                    // Platform owners do not use up a seat
+                    if (! $user?->es_superadmin && ! app(ControlPlan::class)->puedeAgregarUsuario($empresa)) {
+                        throw ValidationException::withMessages([
+                            'mountedActions.0.data.email' => 'Tu plan no permite más usuarios.',
                         ]);
                     }
 

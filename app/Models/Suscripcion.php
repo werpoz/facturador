@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 class Suscripcion extends Model
 {
@@ -55,6 +56,24 @@ class Suscripcion extends Model
     public function vencida(): bool
     {
         return $this->vence->lt(today());
+    }
+
+    /** Records a manual payment; paid months extend from the expiry date, or from today if lapsed. */
+    public function registrarPago(string|float $monto, int $meses, ?string $nota = null): PagoSuscripcion
+    {
+        return DB::transaction(function () use ($monto, $meses, $nota) {
+            $actual = static::query()->lockForUpdate()->findOrFail($this->id);
+
+            if ($meses > 0) {
+                $desde = $actual->vencida() ? today() : $actual->vence;
+                $actual->update(['vence' => $desde->copy()->addMonthsNoOverflow($meses)]);
+                $this->vence = $actual->vence;
+            }
+
+            return $actual->pagos()->create([
+                'fecha' => today(), 'monto' => $monto, 'meses' => $meses, 'nota' => $nota, 'user_id' => auth()->id(),
+            ]);
+        });
     }
 
     /** First day of the monthly period that contains $fecha, counted from the start date. */

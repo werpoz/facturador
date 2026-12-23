@@ -146,6 +146,11 @@ class Empresa extends Model implements HasName
         return $this->hasMany(Comprobante::class);
     }
 
+    public function suscripcion(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(Suscripcion::class);
+    }
+
     public function cotizaciones(): HasMany
     {
         return $this->hasMany(Cotizacion::class);
