@@ -35,7 +35,7 @@ class ClientePlataformaResource extends Resource
 
     protected static ?string $modelLabel = 'empresa';
 
-    // Companies are created from the tenant menu, never edited or removed here
+    // Companies are created by the "Nueva empresa" action, never edited or removed here
     public static function canCreate(): bool
     {
         return false;
