@@ -94,7 +94,7 @@ class ComprobanteForm
                             ->searchable(['numero_documento', 'razon_social'])
                             ->preload()
                             ->required()
-                            ->createOptionForm(ClienteResource::campos())
+                            ->createOptionForm(Permisos::puede(Permiso::GestionarClientes) ? ClienteResource::campos() : null)
                             ->createOptionUsing(fn (array $data) => Filament::getTenant()->clientes()->create($data)->getKey())
                             ->helperText(fn (Get $get) => self::tipo($get) === TipoComprobante::Factura ? 'Las facturas requieren un cliente con RUC.' : null)
                             ->columnSpan(2),

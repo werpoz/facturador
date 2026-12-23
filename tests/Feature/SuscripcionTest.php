@@ -20,6 +20,7 @@ use App\Services\Facturacion\GuiaService;
 use App\Services\Plataforma\ControlPlan;
 use App\Support\Permisos;
 use Database\Seeders\DatabaseSeeder;
+use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -246,5 +247,14 @@ class SuscripcionTest extends TestCase
             $this->assertTrue($recurso::canViewAny(), $recurso);
             $this->assertFalse($recurso::canCreate(), $recurso);
         }
+    }
+
+    public function test_en_solo_lectura_no_se_crean_clientes_desde_el_comprobante(): void
+    {
+        $this->suscribir(['vence' => today()->subDay(), 'inicio' => today()->subMonth()]);
+        Filament::bootCurrentPanel();
+
+        Livewire::test(CreateComprobante::class)
+            ->assertActionDoesNotExist(TestAction::make('createOption')->schemaComponent('cliente_id'));
     }
 }

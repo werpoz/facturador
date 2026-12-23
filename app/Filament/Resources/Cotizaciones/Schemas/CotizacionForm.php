@@ -3,11 +3,13 @@
 namespace App\Filament\Resources\Cotizaciones\Schemas;
 
 use App\Enums\Moneda;
+use App\Enums\Permiso;
 use App\Enums\TipoAfectacionIgv;
 use App\Enums\UnidadMedida;
 use App\Filament\Resources\Clientes\ClienteResource;
 use App\Filament\Resources\Comprobantes\Schemas\ComprobanteForm;
 use App\Models\Producto;
+use App\Support\Permisos;
 use App\Services\Cotizaciones\CotizacionService;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\DatePicker;
@@ -38,7 +40,7 @@ class CotizacionForm
                             ->mapWithKeys(fn ($c) => [$c->id => $c->etiqueta]))
                         ->searchable()
                         ->required()
-                        ->createOptionForm(ClienteResource::campos())
+                        ->createOptionForm(Permisos::puede(Permiso::GestionarClientes) ? ClienteResource::campos() : null)
                         ->createOptionUsing(fn (array $data) => Filament::getTenant()->clientes()->create($data)->getKey())
                         ->columnSpanFull(),
                     DatePicker::make('valida_hasta')

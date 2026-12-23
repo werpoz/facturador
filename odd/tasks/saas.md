@@ -25,3 +25,5 @@ Supuestos (propuestos, no pedidos): empresa sin suscripción sigue sin límites;
 - L2: "que sea por opcion algunas clientes cobrar el excedente y otros dejarlos en solo lectura hasta que paguen"
 - L3: "que el topo sea custom,  si el proovedor cobra las gruias de remision"
 - Verificación independiente: 4 bloqueantes (bitácora de otra empresa, duplicar en solo lectura, anular con nota de crédito, series/sucursales/usuarios ocultos). Corregidos con pruebas en RED y luego GREEN; 301 pasan. Las notas de crédito no las frena la suscripción (sí cuentan para el consumo). Risk: item 2 (permisos), item 3 (emisión y permisos compartidos).
+- Recheck: B1-B4 corregidos; el arreglo de B3 dejaba crear clientes en solo lectura, corregido; 302 pasan.
+- Pendiente (no bloqueante): probar el tope con dos ventas simultáneas en MariaDB; el límite de usuarios no tiene bloqueo; el excedente solo muestra el periodo anterior, aunque ya esté cobrado.
