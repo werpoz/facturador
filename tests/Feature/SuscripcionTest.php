@@ -166,4 +166,26 @@ class SuscripcionTest extends TestCase
         $this->expectException(ValidationException::class);
         $this->emitir($this->borrador());
     }
+
+    public function test_avisa_cerca_del_tope_o_del_vencimiento_y_al_bloquear(): void
+    {
+        $aviso = function () {
+            ControlPlan::olvidar();
+
+            return app(ControlPlan::class)->aviso($this->empresa);
+        };
+        $s = $this->suscribir(['limite_documentos' => 100]);
+        $this->assertNull($aviso());
+
+        $s->update(['limite_documentos' => 1, 'al_exceder' => AlExceder::Cobrar]);
+        $this->emitir($this->borrador());
+        $this->assertStringContainsString('1 de 1 documentos', $aviso()['texto']);
+
+        $s->update(['limite_documentos' => null, 'vence' => today()->addDays(3)]);
+        $this->assertStringContainsString('vence el', $aviso()['texto']);
+
+        $s->update(['vence' => today()->subDay()]);
+        $this->assertTrue($aviso()['bloqueado']);
+        $this->get(Filament::getPanel('admin')->getUrl($this->empresa))->assertOk()->assertSee('Solo lectura.');
+    }
 }

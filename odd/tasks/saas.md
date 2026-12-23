@@ -17,7 +17,7 @@ Supuestos (propuestos, no pedidos): empresa sin suscripción sigue sin límites;
 
 - [x] T1 · datos, consumo, tope y solo lectura · S2, S3, S4 · inline · 289 pasan (pruebas escritas tras el código)
 - [x] T2 · panel de plataforma y límite de usuarios · S1, S3 · inline · 294 pasan
-- [ ] T3 · aviso al cliente · S5 · inline
+- [x] T3 · aviso al cliente · S5 · inline · 295 pasan
 
 ## Log
 

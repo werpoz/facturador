@@ -63,6 +63,37 @@ class ControlPlan
         return $limite === null || $empresa->users()->where('es_superadmin', false)->count() < $limite;
     }
 
+    public const AVISO_PORCENTAJE = 0.8;
+
+    public const AVISO_DIAS = 5;
+
+    /** What to tell the client before (or once) something stops working; null if all is well. */
+    public function aviso(Empresa $empresa): ?array
+    {
+        if ($motivo = $this->motivoSoloLectura($empresa)) {
+            return ['bloqueado' => true, 'texto' => "Solo lectura. {$motivo}"];
+        }
+
+        $s = $this->suscripcion($empresa);
+        if (! $s) {
+            return null;
+        }
+
+        $textos = [];
+        $dias = (int) today()->diffInDays($s->vence);
+        if ($dias <= self::AVISO_DIAS) {
+            $textos[] = $dias === 0 ? 'Tu suscripción vence hoy.' : "Tu suscripción vence el {$s->vence->format('d/m/Y')}.";
+        }
+
+        if ($s->limite_documentos !== null && ($usados = $this->usados($s)) >= $s->limite_documentos * self::AVISO_PORCENTAJE) {
+            $textos[] = $usados > $s->limite_documentos
+                ? 'Pasaste el tope: '.($usados - $s->limite_documentos).' documentos extra se cobrarán a S/ '.(float) $s->precio_excedente.' cada uno.'
+                : "Llevas {$usados} de {$s->limite_documentos} documentos de este periodo.";
+        }
+
+        return $textos ? ['bloqueado' => false, 'texto' => implode(' ', $textos)] : null;
+    }
+
     /** Why the company is read-only, or null if it can work normally. */
     public function motivoSoloLectura(Empresa $empresa): ?string
     {

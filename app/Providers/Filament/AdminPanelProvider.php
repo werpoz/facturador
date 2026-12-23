@@ -87,6 +87,7 @@ class AdminPanelProvider extends PanelProvider
             ])
             ->renderHook(PanelsRenderHook::TOPBAR_LOGO_AFTER, fn () => view('filament.hooks.accesos-rapidos'))
             ->renderHook(PanelsRenderHook::USER_MENU_BEFORE, fn () => view('filament.hooks.estado-conexion'))
+            ->renderHook(PanelsRenderHook::CONTENT_START, fn () => view('filament.hooks.aviso-plan'))
             ->renderHook(PanelsRenderHook::SIMPLE_LAYOUT_START, fn () => view('filament.hooks.login-aside'))
             ->tenant(Empresa::class, slugAttribute: 'ruc')
             ->tenantRegistration(RegistrarEmpresa::class)
