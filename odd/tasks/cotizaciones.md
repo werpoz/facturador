@@ -30,3 +30,5 @@ Supuestos (propuestos, no pedidos): quien no puede gestionar productos usa preci
 - Línea base: 262 pasan. T1: 271 pasan; las 9 pruebas nuevas se escribieron después del código (sin RED previo).
 - Verificación independiente: 2 bloqueantes (vendedor abarataba cambiando la unidad o la moneda). Corregidos; 4 pruebas en RED y luego GREEN, 280 pasan. Pendiente de decisión: renovar precios viejos encadenando duplicados y validez sin tope.
 - Recheck: ambos bloqueantes corregidos. Risk: item 2 (precios por permiso), item 3 (validación de emisión compartida).
+- L5: "cuando duplicas si puds cambiar los precios que pasa en el caso de uso que me equivoque al digitar y solo quiero cambiar un numero , haz pensando en eso"
+- "Nueva versión" pasa a llamarse "Corregir" (S4); prueba de corregir un precio mal digitado; 281 pasan. Risk: none.

@@ -185,7 +185,7 @@ class CotizacionResource extends Resource
                     $action->redirect(ComprobanteResource::getUrl('edit', ['record' => $borrador]));
                 }),
             Action::make('nuevaVersion')
-                ->label('Nueva versión')
+                ->label('Corregir')
                 ->icon(Heroicon::OutlinedArrowPath)
                 ->visible(fn (Cotizacion $record) => $record->comprobante_id === null
                     && $record->estado !== \App\Enums\EstadoCotizacion::Reemplazada && self::canCreate())

@@ -33,7 +33,7 @@ class CreateCotizacion extends CreateRecord
 
         return match (true) {
             $origen === null => 'Nueva cotización',
-            $this->esNuevaVersion => "Nueva versión de {$origen->codigo}",
+            $this->esNuevaVersion => "Corregir {$origen->codigo} (nueva versión)",
             default => "Duplicar {$origen->codigo}",
         };
     }

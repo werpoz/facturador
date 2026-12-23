@@ -288,4 +288,19 @@ class CotizacionTest extends TestCase
 
         $this->assertSame('PEN', $borrador->fresh()->moneda->value);
     }
+
+    public function test_corregir_un_numero_mal_digitado_genera_una_nueva_version(): void
+    {
+        $mal = $this->cotizar($this->linea('5000'));
+
+        $form = Livewire::withQueryParams(['basada' => $mal->id, 'version' => 1])->test(CreateCotizacion::class);
+        $fila = array_key_first($form->get('data.items'));
+        $this->assertEquals(5000, $form->get("data.items.{$fila}.precio_unitario"), 'Se copia el precio de la original');
+
+        $form->set("data.items.{$fila}.precio_unitario", '500')->call('create')->assertHasNoFormErrors();
+
+        $this->assertSame('500.00', Cotizacion::latest('id')->first()->total);
+        $this->assertSame(EstadoCotizacion::Reemplazada, $mal->fresh()->situacion());
+        $this->assertSame('5000.00', $mal->fresh()->total);
+    }
 }
