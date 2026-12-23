@@ -188,6 +188,8 @@ class ComprobanteForm
                             ->hiddenLabel()
                             ->relationship('items')
                             ->orderColumn('orden')
+                            // Quoted prices are locked for users who cannot change prices
+                            ->disabled(fn (?Comprobante $record) => ! self::precioLibre() && $record?->cotizacion !== null)
                             ->table([
                                 TableColumn::make('Producto')->width('22%'),
                                 TableColumn::make('Descripción')->markAsRequired(),
@@ -379,7 +381,7 @@ class ComprobanteForm
         return $m?->simbolo() ?? 'S/';
     }
 
-    private static function totalLinea(Get $get): string
+    public static function totalLinea(Get $get): string
     {
         if (blank($get('tipo_afectacion_igv'))) {
             return '-';

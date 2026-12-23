@@ -18,7 +18,7 @@ Supuestos (propuestos, no pedidos): quien no puede gestionar productos usa preci
 ## Tasks
 
 - [x] T1 · datos y servicio (crear, numerar, inmutabilidad, convertir) · S3, S5, S6, S7 · inline · 271 pruebas pasan (antes 262)
-- [ ] T2 · pantallas, hoja imprimible y vista previa · S1, S2, S4 · inline
+- [x] T2 · pantallas, hoja imprimible y vista previa · S1, S2, S4 · inline · 276 pruebas pasan; formulario, guardado y vista previa vistos en el navegador
 
 ## Log
 

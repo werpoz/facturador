@@ -6,6 +6,10 @@ use App\Enums\EstadoComprobante;
 use App\Enums\EstadoCotizacion;
 use App\Enums\TipoComprobante;
 use App\Exceptions\CotizacionInmutable;
+use App\Filament\Resources\Comprobantes\Pages\EditComprobante;
+use App\Filament\Resources\Cotizaciones\Pages\CreateCotizacion;
+use App\Filament\Resources\Cotizaciones\Pages\ListCotizaciones;
+use App\Filament\Resources\Cotizaciones\Pages\ViewCotizacion;
 use App\Models\Comprobante;
 use App\Models\Cotizacion;
 use App\Models\Empresa;
@@ -13,9 +17,11 @@ use App\Models\User;
 use App\Services\Cotizaciones\CotizacionService;
 use App\Services\Facturacion\EmisionService;
 use Database\Seeders\DatabaseSeeder;
+use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 class CotizacionTest extends TestCase
@@ -37,6 +43,7 @@ class CotizacionTest extends TestCase
         $this->actingAs($user);
         Filament::setCurrentPanel('admin');
         Filament::setTenant($this->empresa);
+        Filament::bootCurrentPanel();
     }
 
     private function vendedor(): void
@@ -189,5 +196,57 @@ class CotizacionTest extends TestCase
 
         $this->como(User::first());
         $this->assertSame('94.40', $this->convertir($cot->fresh())->total);
+    }
+
+    public function test_la_hoja_impresa_dice_que_no_es_comprobante_de_pago(): void
+    {
+        $c = $this->cotizar($this->linea());
+
+        $this->get(route('cotizaciones.imprimir', $c))->assertOk()
+            ->assertSee('COT-000001')->assertSee('no es un comprobante de pago')->assertSee('94.40');
+    }
+
+    public function test_el_listado_el_detalle_y_la_vista_previa_cargan(): void
+    {
+        $c = $this->cotizar($this->linea());
+
+        Livewire::test(ListCotizaciones::class)->assertOk()->assertCanSeeTableRecords([$c])
+            ->mountAction(TestAction::make('vistaPrevia')->table($c))->assertOk();
+        Livewire::test(ViewCotizacion::class, ['record' => $c->id])->assertOk()->assertSee('COT-000001');
+    }
+
+    public function test_crear_desde_el_formulario_partiendo_de_otra_copia_sus_precios(): void
+    {
+        $original = $this->cotizar($this->linea('50'));
+        $this->cambiarPrecioDeCatalogo();
+
+        Livewire::withQueryParams(['basada' => $original->id, 'version' => 1])
+            ->test(CreateCotizacion::class)->call('create')->assertHasNoFormErrors();
+
+        $nueva = Cotizacion::latest('id')->first();
+        $this->assertSame(['COT-000002', '50.00', $original->id], [$nueva->codigo, $nueva->total, $nueva->basada_en_id]);
+        $this->assertSame(EstadoCotizacion::Reemplazada, $original->fresh()->situacion());
+    }
+
+    public function test_convertir_desde_el_listado_abre_el_borrador(): void
+    {
+        $c = $this->cotizar($this->linea());
+
+        Livewire::test(ListCotizaciones::class)
+            ->callAction(TestAction::make('convertir')->table($c))
+            ->assertHasNoFormErrors();
+
+        $this->assertNotNull($c->fresh()->comprobante_id);
+    }
+
+    public function test_el_vendedor_guarda_el_borrador_sin_perder_el_precio_cotizado(): void
+    {
+        $this->vendedor();
+        $borrador = $this->convertir($this->cotizar($this->linea()));
+        $this->cambiarPrecioDeCatalogo();
+
+        Livewire::test(EditComprobante::class, ['record' => $borrador->id])->call('save')->assertHasNoFormErrors();
+
+        $this->assertSame('94.40', $borrador->fresh()->total);
     }
 }
