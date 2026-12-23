@@ -159,6 +159,7 @@ class CotizacionResource extends Resource
                 ->modalDescription(fn (Cotizacion $record) => $record->vencida()
                     ? "Esta cotización venció el {$record->valida_hasta->format('d/m/Y')}. Se usarán los precios cotizados."
                     : 'Se creará un borrador con los precios cotizados para que lo revises antes de emitir.')
+                ->modalSubmitActionLabel('Crear borrador')
                 ->schema([
                     ToggleButtons::make('tipo_comprobante')
                         ->label('Tipo')

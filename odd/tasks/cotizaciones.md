@@ -32,3 +32,4 @@ Supuestos (propuestos, no pedidos): quien no puede gestionar productos usa preci
 - Recheck: ambos bloqueantes corregidos. Risk: item 2 (precios por permiso), item 3 (validación de emisión compartida).
 - L5: "cuando duplicas si puds cambiar los precios que pasa en el caso de uso que me equivoque al digitar y solo quiero cambiar un numero , haz pensando en eso"
 - "Nueva versión" pasa a llamarse "Corregir" (S4); prueba de corregir un precio mal digitado; 281 pasan. Risk: none.
+- Cierre (2026-12-23): conversión y ticket vistos en el navegador; botón del diálogo renombrado a "Crear borrador". Risk: none.
