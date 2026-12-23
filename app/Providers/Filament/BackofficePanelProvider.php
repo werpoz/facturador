@@ -6,6 +6,7 @@ use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
+use Filament\Pages\Dashboard;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
@@ -32,6 +33,8 @@ class BackofficePanelProvider extends PanelProvider
             ->colors(['primary' => Color::Indigo, 'danger' => Color::Rose, 'gray' => Color::Slate])
             ->maxContentWidth(Width::Full)
             ->breadcrumbs(false)
+            ->pages([Dashboard::class])
+            ->discoverWidgets(in: app_path('Filament/Backoffice/Widgets'), for: 'App\Filament\Backoffice\Widgets')
             ->discoverResources(in: app_path('Filament/Backoffice/Resources'), for: 'App\Filament\Backoffice\Resources')
             ->middleware([
                 EncryptCookies::class,

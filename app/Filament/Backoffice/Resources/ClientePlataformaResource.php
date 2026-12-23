@@ -6,6 +6,7 @@ use App\Enums\AlExceder;
 use App\Filament\Concerns\EtiquetasEnEspanol;
 use App\Filament\Concerns\SoloPlataforma;
 use App\Filament\Backoffice\Resources\Pages\ListClientesPlataforma;
+use App\Filament\Backoffice\Resources\Pages\ViewClientePlataforma;
 use App\Models\Empresa;
 use App\Models\Plan;
 use App\Services\Plataforma\ControlPlan;
@@ -13,9 +14,14 @@ use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
+use Filament\Infolists\Components\RepeatableEntry;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Set;
+use Filament\Schemas\Components\View;
+use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
@@ -83,6 +89,7 @@ class ClientePlataformaResource extends Resource
                     })
                     ->color(fn (string $state) => ['Solo lectura' => 'danger', 'Activa' => 'success'][$state] ?? 'gray'),
             ])
+            ->recordUrl(fn (Empresa $record) => self::getUrl('view', ['record' => $record]))
             ->recordActions([
                 self::accionSuscripcion(),
                 self::accionPago(),
@@ -90,7 +97,7 @@ class ClientePlataformaResource extends Resource
             ]);
     }
 
-    private static function accionSuscripcion(): Action
+    public static function accionSuscripcion(): Action
     {
         return Action::make('suscripcion')
             ->label('Suscripción')
@@ -134,11 +141,12 @@ class ClientePlataformaResource extends Resource
             ->action(function (Empresa $record, array $data) {
                 $record->suscripcion()->updateOrCreate([], $data);
                 $record->unsetRelation('suscripcion');
+                ControlPlan::olvidar();
                 Notification::make()->success()->title('Suscripción guardada')->send();
             });
     }
 
-    private static function accionPago(): Action
+    public static function accionPago(): Action
     {
         return Action::make('pago')
             ->label('Registrar pago')
@@ -173,8 +181,62 @@ class ClientePlataformaResource extends Resource
             ->modalCancelActionLabel('Cerrar');
     }
 
+    public static function infolist(Schema $schema): Schema
+    {
+        $control = fn () => app(ControlPlan::class);
+
+        return $schema->components([
+            Section::make('Suscripción')->columns(4)->columnSpanFull()->schema([
+                TextEntry::make('suscripcion.plan.nombre')->label('Plan')->placeholder('Sin suscripción'),
+                TextEntry::make('suscripcion.precio')->label('Precio mensual')->money('PEN')->placeholder('—'),
+                TextEntry::make('suscripcion.vence')->label('Vence')->date('d/m/Y')->placeholder('—'),
+                TextEntry::make('suscripcion.al_exceder')->label('Al pasar el tope')->placeholder('—'),
+                TextEntry::make('consumo')->label('Documentos del periodo')
+                    ->state(fn (Empresa $record) => ($s = $record->suscripcion)
+                        ? $control()->usados($s).' / '.($s->limite_documentos ?? 'sin tope')
+                        : null)
+                    ->placeholder('—'),
+                TextEntry::make('limite_usuarios')->label('Usuarios permitidos')
+                    ->state(fn (Empresa $record) => $record->suscripcion?->limite_usuarios)->placeholder('Sin tope'),
+                TextEntry::make('lectura')->label('Solo lectura')->columnSpan(2)
+                    ->state(fn (Empresa $record) => $control()->motivoSoloLectura($record))
+                    ->color('danger')->placeholder('No'),
+            ]),
+            Section::make('Empresa')->columns(4)->columnSpanFull()->schema([
+                TextEntry::make('ruc')->label('RUC'),
+                TextEntry::make('regimen_tributario')->label('Régimen'),
+                TextEntry::make('telefono')->label('Teléfono')->placeholder('—'),
+                TextEntry::make('email')->label('Correo')->placeholder('—'),
+                TextEntry::make('conexion')->label('Conexión con SUNAT')->badge()
+                    ->state(fn (Empresa $record) => match (true) {
+                        $record->usaSimulador() => 'Simulado (no envía nada)',
+                        $record->pse_entorno !== 'produccion' => 'En pruebas',
+                        default => 'Producción',
+                    })
+                    ->color(fn (string $state) => $state === 'Producción' ? 'success' : 'warning'),
+                TextEntry::make('created_at')->label('Cliente desde')->date('d/m/Y'),
+            ]),
+            Section::make('Usuarios')->columnSpanFull()->schema([
+                RepeatableEntry::make('membresias')->hiddenLabel()->columns(3)->schema([
+                    TextEntry::make('user.name')->label('Nombre'),
+                    TextEntry::make('user.email')->label('Correo'),
+                    TextEntry::make('rol')->label('Rol'),
+                ]),
+            ]),
+            Section::make('Pagos')->columnSpanFull()->schema([
+                View::make('filament.plataforma.pagos')
+                    ->viewData(fn (Empresa $record) => [
+                        'pagos' => $record->suscripcion?->pagos()->latest('id')->get() ?? collect(),
+                    ]),
+            ]),
+        ]);
+    }
+
     public static function getPages(): array
     {
-        return ['index' => ListClientesPlataforma::route('/')];
+        return [
+            'index' => ListClientesPlataforma::route('/'),
+            'view' => ViewClientePlataforma::route('/{record}'),
+        ];
     }
 }
