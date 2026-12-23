@@ -179,6 +179,10 @@ class GuiaService
             return $this->pedirRevision($guia, 'El proveedor configurado no emite guías de remisión.');
         }
 
+        if ($motivo = $guia->empresa->cambioDeEntorno($guia->pse_entorno)) {
+            return $this->pedirRevision($guia, $motivo);
+        }
+
         try {
             $respuesta = $guia->enviado_at ? $provider->consultarGuia($guia) : $provider->enviarGuia($guia);
         } catch (DocumentoNoVerificable $e) {

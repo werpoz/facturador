@@ -163,8 +163,8 @@ class EmisionService
             return null;
         }
 
-        if ($comprobante->pse_entorno === 'beta' && $comprobante->empresa->entornoDeEmision() === 'produccion') {
-            $this->pedirRevision($comprobante, 'Se numeró en modo demo y la empresa ya está en producción. Emite un comprobante nuevo.');
+        if ($motivo = $comprobante->empresa->cambioDeEntorno($comprobante->pse_entorno)) {
+            $this->pedirRevision($comprobante, $motivo);
 
             return null;
         }

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use Throwable;
 use Livewire\Attributes\Locked;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Cache;
@@ -425,9 +426,14 @@ class PuntoDeVenta extends Page
         $clave = "pos.venta.{$this->claveVenta}";
         if (! Cache::add($clave, 0, now()->addDay())) {
             $this->ultimaVentaId = Cache::get($clave) ?: $this->ultimaVentaId;
+            if ($this->ultimaVentaId === null) {
+                Notification::make()->warning()->title('La venta se está registrando')->body('Espera unos segundos y revisa el listado de comprobantes.')->send();
+            }
 
             return;
         }
+
+        $antes = (int) Comprobante::query()->max('id');
 
         try {
             $comprobante = $ventas->registrar(
@@ -452,6 +458,16 @@ class PuntoDeVenta extends Page
             $this->actualizarPrecios(); // por si el motivo fue un cambio de precio o de stock
 
             return;
+        } catch (Throwable $e) {
+            report($e);
+            // The failure may come after the sale was committed (e.g. queueing the send)
+            $comprobante = Comprobante::query()->where('id', '>', $antes)->where('user_id', auth()->id())->first();
+            if (! $comprobante) {
+                Cache::forget($clave);
+                Notification::make()->danger()->title('No se pudo registrar la venta')->body('Ocurrió un error. Vuelve a intentar.')->send();
+
+                return;
+            }
         }
 
         Cache::put($clave, $comprobante->id, now()->addDay());

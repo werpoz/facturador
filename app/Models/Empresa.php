@@ -101,6 +101,16 @@ class Empresa extends Model implements HasName
         return $this->usaSimulador() ? 'simulado' : ($this->pse_entorno ?: 'beta');
     }
 
+    /** A document may only be sent to the environment where it got its number. Older rows carry none. */
+    public function cambioDeEntorno(?string $emitidoEn): ?string
+    {
+        $actual = $this->entornoDeEmision();
+
+        return $emitidoEn === null || $emitidoEn === $actual
+            ? null
+            : "Se numeró en el entorno \"{$emitidoEn}\" y la empresa ahora está en \"{$actual}\". Emite un documento nuevo o vuelve a la configuración anterior.";
+    }
+
     protected static function booted(): void
     {
         static::updating(function (Empresa $e) {

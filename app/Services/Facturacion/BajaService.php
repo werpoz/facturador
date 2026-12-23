@@ -134,7 +134,7 @@ class BajaService
             return $this->terminar($baja, EstadoBaja::Rechazada, 'El proveedor configurado no admite comunicaciones de baja.');
         }
 
-        if ($baja->comprobante->simulado !== $baja->empresa->usaSimulador()) {
+        if ($baja->comprobante->simulado !== $baja->empresa->usaSimulador() || $baja->empresa->cambioDeEntorno($baja->comprobante->pse_entorno)) {
             return $this->terminar($baja, EstadoBaja::Rechazada, 'El comprobante se emitió con otro proveedor que el actual: la baja debe hacerse con el mismo.');
         }
 

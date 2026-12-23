@@ -10,13 +10,18 @@ use App\Filament\Resources\Usuarios\Pages\ManageUsuarios;
 use App\Http\Controllers\ImprimirComprobanteController;
 use App\Models\Comprobante;
 use App\Models\Empresa;
+use App\Models\GuiaRemision;
 use App\Models\Plan;
 use App\Models\User;
 use App\Services\Facturacion\EmisionService;
+use App\Services\Facturacion\GuiaService;
 use App\Services\Plataforma\ResumenPlataforma;
 use Database\Seeders\DatabaseSeeder;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -162,5 +167,47 @@ class ProduccionTest extends TestCase
         }
 
         $this->assertFalse(User::where('email', 'nuevo@demo.pe')->exists());
+    }
+
+    public function test_una_guia_o_factura_de_demo_no_se_envia_al_entorno_de_produccion(): void
+    {
+        Queue::fake();
+        Http::fake();
+        $this->conectarGiorDePrueba($this->empresa);
+        $c = $this->venderEnPos()->call('cobrar') ? Comprobante::latest('id')->firstOrFail() : null;
+        $serie = $this->empresa->series()->firstOrCreate(['tipo_comprobante' => TipoComprobante::Guia, 'serie' => 'T001']);
+        DB::table('guias_remision')->insert([
+            'empresa_id' => $this->empresa->id, 'serie_id' => $serie->id, 'serie' => $serie->serie, 'correlativo' => 1,
+            'fecha_emision' => today(), 'fecha_inicio_traslado' => today(), 'estado' => 'pendiente', 'pse_entorno' => 'beta',
+            'motivo' => '01', 'modalidad' => '02', 'peso_bruto' => 1, 'unidad_peso' => 'KGM',
+            'destinatario_tipo_documento' => '6', 'destinatario_numero_documento' => '20100070970', 'destinatario_razon_social' => 'X',
+            'partida_ubigeo' => '150101', 'partida_direccion' => 'A', 'llegada_ubigeo' => '150101', 'llegada_direccion' => 'B',
+        ]);
+        $guia = GuiaRemision::firstOrFail();
+        $this->empresa->update(['pse_entorno' => 'produccion']);
+
+        app(GuiaService::class)->procesar($guia);
+        app(EmisionService::class)->enviar($c);
+
+        Http::assertNothingSent();
+        $this->assertNotNull($guia->refresh()->revision_at);
+        $this->assertNotNull($c->refresh()->revision_at);
+    }
+
+    public function test_un_error_inesperado_al_cobrar_no_deja_bloqueado_el_punto_de_venta(): void
+    {
+        $antes = Comprobante::count();
+        $fallar = true;
+        Comprobante::creating(function () use (&$fallar) {
+            if ($fallar) {
+                throw new \RuntimeException('base caída');
+            }
+        });
+
+        $pos = $this->venderEnPos()->call('cobrar')->assertNotified('No se pudo registrar la venta');
+        $fallar = false;
+        $pos->call('cobrar');
+
+        $this->assertSame($antes + 1, Comprobante::count());
     }
 }
