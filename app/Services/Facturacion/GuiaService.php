@@ -11,6 +11,7 @@ use App\Jobs\EnviarGuiaJob;
 use App\Models\Bitacora;
 use App\Models\Comprobante;
 use App\Models\GuiaRemision;
+use App\Services\Plataforma\ControlPlan;
 use App\Support\Permisos;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -26,7 +27,12 @@ class GuiaService
     /** Valida, asigna número y manda la guía a la cola de envío. También sirve para "Reintentar". */
     public function emitir(GuiaRemision $guia): GuiaRemision
     {
-        Permisos::exigir(Permiso::EmitirVentas, $guia->empresa, 'Tu usuario no tiene permiso para emitir guías de remisión.');
+        $mensaje = 'Tu usuario no tiene permiso para emitir guías de remisión.';
+        if ($guia->correlativo === null) {
+            Permisos::exigir(Permiso::EmitirVentas, $guia->empresa, $mensaje);
+        } elseif (! Permisos::puedePorRol(Permiso::EmitirVentas, $guia->empresa)) {
+            throw ValidationException::withMessages(['permiso' => $mensaje]);
+        }
 
         $emitida = DB::transaction(function () use ($guia) {
             /** @var GuiaRemision $g */
@@ -41,6 +47,9 @@ class GuiaService
                 $g->forceFill(['intentos_envio' => 0, 'revision_at' => null]);
             }
 
+            if ($primeraVez) {
+                app(ControlPlan::class)->exigirPuedeEmitir($g->empresa);
+            }
             $this->validar($g->loadMissing(['items', 'empresa', 'serieRelacion']));
             $this->validarConexion($g);
 
@@ -53,6 +62,8 @@ class GuiaService
 
             return $g;
         }, attempts: 3);
+
+        ControlPlan::olvidar();
 
         Bitacora::registrar('emitió', 'Emitió la guía de remisión '.$emitida->numero, $emitida);
 

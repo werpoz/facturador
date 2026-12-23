@@ -3,6 +3,8 @@
 namespace App\Filament\Resources\GuiasRemision\Pages;
 
 use App\Enums\EstadoComprobante;
+use App\Enums\Permiso;
+use App\Support\Permisos;
 use App\Filament\Resources\GuiasRemision\GuiaRemisionResource;
 use App\Models\GuiaRemision;
 use App\Services\Facturacion\GuiaService;
@@ -28,7 +30,7 @@ class ViewGuiaRemision extends ViewRecord
                 ->label('Reintentar envío')
                 ->icon('heroicon-o-arrow-path')
                 ->color('warning')
-                ->visible(fn (GuiaRemision $record) => $record->estado === EstadoComprobante::Error && GuiaRemisionResource::canCreate())
+                ->visible(fn (GuiaRemision $record) => $record->estado === EstadoComprobante::Error && Permisos::puedePorRol(Permiso::EmitirVentas))
                 ->requiresConfirmation()
                 ->modalDescription('Se vuelve a enviar con el mismo número de guía.')
                 ->action(function (GuiaRemision $record) {

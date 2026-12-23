@@ -18,6 +18,7 @@ use App\Models\Producto;
 use App\Models\Venta;
 use App\Services\Inventario\StockService;
 use App\Services\Ventas\VentaService;
+use App\Services\Plataforma\ControlPlan;
 use App\Support\Permisos;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
@@ -57,13 +58,17 @@ class EmisionService
     public function emitir(Comprobante $comprobante): Comprobante
     {
         // Quién puede emitir qué (las notas de crédito/débito son la vía típica de fraude)
-        Permisos::exigir(
-            $comprobante->tipo_comprobante->esNota() ? Permiso::EmitirNotas : Permiso::EmitirVentas,
-            $comprobante->empresa,
-            $comprobante->tipo_comprobante->esNota()
-                ? 'Solo un administrador puede emitir notas de crédito o débito (anulaciones, devoluciones y descuentos).'
-                : 'Tu usuario no tiene permiso para emitir comprobantes.',
-        );
+        $permiso = $comprobante->tipo_comprobante->esNota() ? Permiso::EmitirNotas : Permiso::EmitirVentas;
+        $mensaje = $comprobante->tipo_comprobante->esNota()
+            ? 'Solo un administrador puede emitir notas de crédito o débito (anulaciones, devoluciones y descuentos).'
+            : 'Tu usuario no tiene permiso para emitir comprobantes.';
+
+        // Retrying a numbered document is allowed even when the subscription is read-only
+        if ($comprobante->correlativo === null) {
+            Permisos::exigir($permiso, $comprobante->empresa, $mensaje);
+        } elseif (! Permisos::puedePorRol($permiso, $comprobante->empresa)) {
+            throw ValidationException::withMessages(['permiso' => $mensaje]);
+        }
 
         // Todo ocurre con la fila del comprobante BLOQUEADA y leída de nuevo de la base:
         //  - dos clics (o dos usuarios) no pueden emitir el mismo borrador dos veces;
@@ -94,6 +99,7 @@ class EmisionService
             }
 
             if ($primeraVez) {
+                app(ControlPlan::class)->exigirPuedeEmitir($c->empresa);
                 $this->recalcular($c); // en un reintento ya está congelado: no se recalcula
             }
             $this->validar($c);
@@ -118,6 +124,8 @@ class EmisionService
 
             return $c;
         }, attempts: 3);
+
+        ControlPlan::olvidar();
 
         Bitacora::registrar('emitió', 'Emitió '.$emitido->etiquetaBitacora().' por '.$emitido->total, $emitido);
 

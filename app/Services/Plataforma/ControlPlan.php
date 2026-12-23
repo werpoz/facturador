@@ -1,0 +1,87 @@
+<?php
+
+namespace App\Services\Plataforma;
+
+use App\Enums\AlExceder;
+use App\Models\Comprobante;
+use App\Models\Empresa;
+use App\Models\GuiaRemision;
+use App\Models\Suscripcion;
+use Illuminate\Support\Carbon;
+use Illuminate\Validation\ValidationException;
+
+/** What a company's subscription allows. A company without a subscription has no limits. */
+class ControlPlan
+{
+    private const CACHE = 'control_plan';
+
+    public function suscripcion(Empresa $empresa): ?Suscripcion
+    {
+        return Suscripcion::query()->where('empresa_id', $empresa->id)->first();
+    }
+
+    /** Numbered invoices, receipts, notes and dispatch guides between two dates. */
+    public function documentos(int $empresaId, Carbon $desde, ?Carbon $hasta = null): int
+    {
+        return collect([Comprobante::class, GuiaRemision::class])->sum(fn (string $modelo) => $modelo::query()
+            ->where('empresa_id', $empresaId)
+            ->whereNotNull('correlativo')
+            ->where('emitido_at', '>=', $desde)
+            ->when($hasta, fn ($q) => $q->where('emitido_at', '<', $hasta))
+            ->count());
+    }
+
+    public function usados(Suscripcion $s): int
+    {
+        return $this->documentos($s->empresa_id, $s->inicioDelPeriodo());
+    }
+
+    public function excedentes(Suscripcion $s): int
+    {
+        return $s->limite_documentos === null ? 0 : max(0, $this->usados($s) - $s->limite_documentos);
+    }
+
+    /** Why the company is read-only, or null if it can work normally. */
+    public function motivoSoloLectura(Empresa $empresa): ?string
+    {
+        // Asked many times per page, so remembered for the current request
+        $cache = request()->attributes->get(self::CACHE, []);
+        if (! array_key_exists($empresa->id, $cache)) {
+            $s = $this->suscripcion($empresa);
+            $cache[$empresa->id] = $s ? $this->motivo($s) : null;
+            request()->attributes->set(self::CACHE, $cache);
+        }
+
+        return $cache[$empresa->id];
+    }
+
+    private function motivo(Suscripcion $s): ?string
+    {
+        if ($s->vencida()) {
+            return "Tu suscripción venció el {$s->vence->format('d/m/Y')}. Regulariza el pago para volver a registrar.";
+        }
+        if ($s->al_exceder === AlExceder::Bloquear && $s->limite_documentos !== null && $this->usados($s) >= $s->limite_documentos) {
+            return "Llegaste al tope de {$s->limite_documentos} documentos de este periodo. Amplía tu plan para volver a registrar.";
+        }
+
+        return null;
+    }
+
+    /**
+     * Call inside the issuing transaction, only when a document is about to get its number.
+     * The row lock stops two users from both taking the last document of the plan.
+     */
+    public function exigirPuedeEmitir(Empresa $empresa): void
+    {
+        $s = Suscripcion::query()->where('empresa_id', $empresa->id)->lockForUpdate()->first();
+
+        if ($s && ($motivo = $this->motivo($s))) {
+            throw ValidationException::withMessages(['plan' => $motivo]);
+        }
+    }
+
+    public static function olvidar(): void
+    {
+        request()->attributes->remove(self::CACHE);
+    }
+}

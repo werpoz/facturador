@@ -78,7 +78,10 @@ class ComprobanteResource extends Resource
     /** Las notas de crédito/débito requieren un permiso aparte (anulaciones y devoluciones). */
     public static function puedeTrabajar(Model $record): bool
     {
-        return Permisos::puede($record->tipo_comprobante->esNota() ? Permiso::EmitirNotas : Permiso::EmitirVentas);
+        $permiso = $record->tipo_comprobante->esNota() ? Permiso::EmitirNotas : Permiso::EmitirVentas;
+
+        // A numbered document can still be retried while the subscription is read-only
+        return $record->correlativo === null ? Permisos::puede($permiso) : Permisos::puedePorRol($permiso);
     }
 
     /** El ítem del menú solo se marca en listado/ver/editar ("Nuevo comprobante" tiene su propio ítem). */
