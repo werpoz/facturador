@@ -303,4 +303,17 @@ class CotizacionTest extends TestCase
         $this->assertSame(EstadoCotizacion::Reemplazada, $mal->fresh()->situacion());
         $this->assertSame('5000.00', $mal->fresh()->total);
     }
+
+    public function test_el_listado_y_el_detalle_dicen_en_que_se_convirtio(): void
+    {
+        $c = $this->cotizar($this->linea());
+        $borrador = $this->convertir($c);
+
+        Livewire::test(ListCotizaciones::class)->assertSee('Boleta de venta en borrador');
+
+        $emitido = app(EmisionService::class)->emitir($borrador);
+
+        Livewire::test(ListCotizaciones::class)->assertSee("Boleta de venta {$emitido->numero}");
+        Livewire::test(ViewCotizacion::class, ['record' => $c->id])->assertSee("Boleta de venta {$emitido->numero}");
+    }
 }

@@ -93,8 +93,8 @@ class CotizacionResource extends Resource
                 TextEntry::make('total')->formatStateUsing(fn ($state, Cotizacion $record) => $record->moneda->simbolo().' '.number_format((float) $state, 2))->weight('bold'),
                 TextEntry::make('basadaEn.codigo')->label('Basada en')->placeholder('—')
                     ->url(fn (Cotizacion $record) => $record->basadaEn ? self::getUrl('view', ['record' => $record->basadaEn]) : null),
-                TextEntry::make('comprobante')->label('Comprobante')->placeholder('—')
-                    ->state(fn (Cotizacion $record) => $record->comprobante ? ($record->comprobante->correlativo ? $record->comprobante->numero : 'Borrador') : null)
+                TextEntry::make('comprobante')->label('Convertida en')->placeholder('—')->color('primary')
+                    ->state(fn (Cotizacion $record) => $record->convertidaEn())
                     ->url(fn (Cotizacion $record) => $record->comprobante ? ComprobanteResource::getUrl('view', ['record' => $record->comprobante]) : null),
                 TextEntry::make('observaciones')->label('Condiciones')->placeholder('—')->columnSpanFull(),
             ]),
@@ -112,6 +112,7 @@ class CotizacionResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn ($query) => $query->with('comprobante'))
             ->columns([
                 TextColumn::make('fecha')->date('d/m/Y')->sortable(),
                 TextColumn::make('numero')->label('Número')->weight('bold')->searchable()
@@ -121,6 +122,9 @@ class CotizacionResource extends Resource
                 TextColumn::make('total')->alignEnd()
                     ->formatStateUsing(fn ($state, Cotizacion $record) => $record->moneda->simbolo().' '.number_format((float) $state, 2)),
                 TextColumn::make('situacion')->label('Estado')->badge()->state(fn (Cotizacion $record) => $record->situacion()),
+                TextColumn::make('convertida_en')->label('Convertida en')->placeholder('—')->color('primary')
+                    ->state(fn (Cotizacion $record) => $record->convertidaEn())
+                    ->url(fn (Cotizacion $record) => $record->comprobante ? ComprobanteResource::getUrl('view', ['record' => $record->comprobante]) : null),
             ])
             ->defaultSort('id', 'desc')
             ->recordActions([

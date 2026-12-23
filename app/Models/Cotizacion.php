@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\EstadoComprobante;
 use App\Enums\EstadoCotizacion;
 use App\Enums\Moneda;
 use App\Exceptions\CotizacionInmutable;
@@ -110,6 +111,19 @@ class Cotizacion extends Model
     public function convertible(): bool
     {
         return $this->comprobante_id === null && $this->estado === EstadoCotizacion::Pendiente;
+    }
+
+    /** What the quote turned into, e.g. "Boleta de venta B001-00000001"; null if not converted. */
+    public function convertidaEn(): ?string
+    {
+        $c = $this->comprobante;
+        if (! $c) {
+            return null;
+        }
+
+        return $c->tipo_comprobante->getLabel().' '.($c->correlativo ? $c->numero : 'en borrador')
+            // A voided or rejected document matters: the quote did not end in a sale
+            .(in_array($c->estado, [EstadoComprobante::Rechazado, EstadoComprobante::Anulado], true) ? " ({$c->estado->getLabel()})" : '');
     }
 
     public function etiquetaBitacora(): string
