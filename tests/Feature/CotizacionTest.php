@@ -249,4 +249,43 @@ class CotizacionTest extends TestCase
 
         $this->assertSame('94.40', $borrador->fresh()->total);
     }
+
+    public function test_el_vendedor_no_abarata_cambiando_la_unidad(): void
+    {
+        $this->vendedor();
+
+        $this->expectException(ValidationException::class);
+        $this->cotizar(['unidad_medida' => 'KGM', 'cantidad' => '0.01'] + $this->linea());
+    }
+
+    public function test_el_vendedor_no_cambia_la_descripcion_de_un_producto(): void
+    {
+        $this->vendedor();
+
+        $c = $this->cotizar(['descripcion' => 'Otra cosa'] + $this->linea());
+
+        $this->assertNotSame('Otra cosa', $c->items->first()->descripcion);
+    }
+
+    public function test_el_vendedor_no_reusa_un_precio_de_otra_moneda(): void
+    {
+        $enDolares = app(CotizacionService::class)->crear($this->empresa, [
+            'cliente_id' => $this->empresa->clientes()->firstOrFail()->id, 'moneda' => 'USD',
+        ], [$this->linea('25')]);
+        $this->vendedor();
+
+        $this->expectException(ValidationException::class);
+        $this->cotizar($this->linea('25'), $enDolares);
+    }
+
+    public function test_el_vendedor_no_cambia_la_moneda_del_borrador_cotizado(): void
+    {
+        $this->vendedor();
+        $borrador = $this->convertir($this->cotizar($this->linea()));
+
+        Livewire::test(EditComprobante::class, ['record' => $borrador->id])
+            ->set('data.moneda', 'USD')->call('save');
+
+        $this->assertSame('PEN', $borrador->fresh()->moneda->value);
+    }
 }

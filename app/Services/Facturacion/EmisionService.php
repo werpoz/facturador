@@ -522,7 +522,7 @@ class EmisionService
         $cotizados = $c->cotizacion?->items ?? collect();
 
         foreach ($c->items as $item) {
-            if ($cotizados->contains(fn ($q) => $q->mismoPrecio($item->producto_id, $item->descripcion, (string) $item->precio_unitario, $item->tipo_afectacion_igv))) {
+            if ($cotizados->contains(fn ($q) => $q->mismoPrecio($item->producto_id, $item->descripcion, $item->unidad_medida, (string) $item->precio_unitario, $item->tipo_afectacion_igv))) {
                 continue;
             }
 

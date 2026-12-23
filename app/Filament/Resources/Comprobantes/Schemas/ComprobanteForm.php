@@ -78,6 +78,7 @@ class ComprobanteForm
                             ->required(),
                         Select::make('moneda')
                             ->options(Moneda::class)
+                            ->disabled(fn (?Comprobante $record) => ! self::precioLibre() && $record?->cotizacion !== null)
                             ->default(Moneda::Soles)
                             ->required()
                             ->live(),

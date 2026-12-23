@@ -39,11 +39,12 @@ class CotizacionItem extends Model
         static::deleting($impedir);
     }
 
-    /** Same line as far as price is concerned: product, description, tax type and unit price. */
-    public function mismoPrecio(?int $productoId, string $descripcion, string|float $precio, TipoAfectacionIgv $afectacion): bool
+    /** Same line as far as price is concerned: product, description, unit, tax type and unit price. */
+    public function mismoPrecio(?int $productoId, string $descripcion, UnidadMedida $unidad, string|float $precio, TipoAfectacionIgv $afectacion): bool
     {
         return (int) $this->producto_id === (int) $productoId
             && ($productoId || $this->descripcion === $descripcion)
+            && $this->unidad_medida === $unidad
             && $this->tipo_afectacion_igv === $afectacion
             && \Brick\Math\BigDecimal::of($this->precio_unitario)->isEqualTo((string) $precio);
     }

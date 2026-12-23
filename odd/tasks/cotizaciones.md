@@ -28,3 +28,4 @@ Supuestos (propuestos, no pedidos): quien no puede gestionar productos usa preci
 - L4: "hagamos la feature porfavor , algo mas que se me este pasando"
 - Hallazgo: `EmisionService::validar` rechaza precios distintos del catálogo para quien no gestiona productos; un borrador convertido necesita aceptar los precios de su cotización.
 - Línea base: 262 pasan. T1: 271 pasan; las 9 pruebas nuevas se escribieron después del código (sin RED previo).
+- Verificación independiente: 2 bloqueantes (vendedor abarataba cambiando la unidad o la moneda). Corregidos; 4 pruebas en RED y luego GREEN, 280 pasan. Pendiente de decisión: renovar precios viejos encadenando duplicados y validez sin tope.
