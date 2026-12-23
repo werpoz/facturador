@@ -8,6 +8,7 @@ use App\Filament\Pages\Tenancy\RegistrarEmpresa;
 use App\Filament\Resources\Comprobantes\ComprobanteResource;
 use App\Models\Empresa;
 use App\Support\Permisos;
+use Filament\Auth\MultiFactor\App\AppAuthentication;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -40,6 +41,8 @@ class AdminPanelProvider extends PanelProvider
             ->login()
             ->passwordReset()
             ->profile()
+            ->emailChangeVerification()
+            ->multiFactorAuthentication([AppAuthentication::make()->recoverable()])
             ->brandName('Facturador')
             ->font('Roboto')
             ->colors([

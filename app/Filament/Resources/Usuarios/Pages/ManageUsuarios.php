@@ -10,6 +10,7 @@ use App\Services\Usuarios\InvitaUsuario;
 use Filament\Actions\CreateAction;
 use Filament\Facades\Filament;
 use Filament\Resources\Pages\ManageRecords;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class ManageUsuarios extends ManageRecords
@@ -41,17 +42,20 @@ class ManageUsuarios extends ManageRecords
                         ]);
                     }
 
-                    if (! $user) {
-                        if (blank($data['nombre'] ?? null)) {
-                            throw ValidationException::withMessages([
-                                'mountedActions.0.data.nombre' => 'El usuario es nuevo: escribe su nombre.',
-                            ]);
+                    // All or nothing: a failed invitation email must not leave an account without a company
+                    return DB::transaction(function () use ($user, $email, $data, $empresa) {
+                        if (! $user) {
+                            if (blank($data['nombre'] ?? null)) {
+                                throw ValidationException::withMessages([
+                                    'mountedActions.0.data.nombre' => 'El usuario es nuevo: escribe su nombre.',
+                                ]);
+                            }
+
+                            $user = app(InvitaUsuario::class)->crear($email, $data['nombre'], $empresa);
                         }
 
-                        $user = app(InvitaUsuario::class)->crear($email, $data['nombre'], $empresa);
-                    }
-
-                    return $empresa->membresias()->create(['user_id' => $user->id, 'rol' => $data['rol']]);
+                        return $empresa->membresias()->create(['user_id' => $user->id, 'rol' => $data['rol']]);
+                    });
                 }),
         ];
     }

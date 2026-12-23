@@ -3,6 +3,7 @@
 namespace App\Services\Plataforma;
 
 use App\Models\Comprobante;
+use App\Models\Empresa;
 use App\Models\GuiaRemision;
 use App\Models\PagoSuscripcion;
 use App\Models\Suscripcion;
@@ -29,12 +30,17 @@ class ResumenPlataforma
         ];
     }
 
-    /** Subscribed companies that need a call today, blocked ones first. */
+    /** Companies that need a call today, blocked ones first. Without a subscription they have no limits. */
     public function porAtender(): Collection
     {
-        $orden = ['Solo lectura' => 0, 'Por vencer' => 1, 'Cerca del tope' => 2];
+        $orden = ['Solo lectura' => 0, 'Por vencer' => 1, 'Cerca del tope' => 2, 'Sin suscripción' => 3];
 
-        return $this->clientes()->whereNotNull('motivo')->sortBy(fn (array $c) => $orden[$c['motivo']])->values();
+        $sinPlan = Empresa::query()->whereDoesntHave('suscripcion')->get()->map(fn (Empresa $e) => [
+            'id' => $e->id, 'empresa' => $e->razon_social, 'vence' => null, 'consumo' => '—', 'motivo' => 'Sin suscripción',
+        ]);
+
+        return $this->clientes()->whereNotNull('motivo')->concat($sinPlan)
+            ->sortBy(fn (array $c) => $orden[$c['motivo']])->values();
     }
 
     /** Payments received and documents issued in each of the last months, oldest first. */

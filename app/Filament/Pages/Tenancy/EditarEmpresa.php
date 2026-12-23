@@ -54,10 +54,10 @@ class EditarEmpresa extends EditTenantProfile
                 ->visible(fn () => app(EmisionService::class)->tieneDatosDePrueba($this->tenant))
                 ->requiresConfirmation()
                 ->modalHeading('¿Borrar los comprobantes de prueba?')
-                ->modalDescription('Se eliminarán todos los comprobantes emitidos con el simulador y la numeración volverá a empezar. Tus clientes, productos y comprobantes reales no se tocan. Esta acción no se puede deshacer.')
+                ->modalDescription('Se eliminarán los comprobantes y guías emitidos con el simulador o en modo demo, y la numeración volverá a empezar. Tus clientes, productos y documentos de producción no se tocan. Esta acción no se puede deshacer.')
                 ->action(function () {
                     $n = app(EmisionService::class)->borrarDatosDePrueba($this->tenant);
-                    Notification::make()->success()->title("Se borraron {$n} comprobantes de prueba")->send();
+                    Notification::make()->success()->title("Se borraron {$n} documentos de prueba")->send();
                 }),
         ];
     }

@@ -1,7 +1,7 @@
 <x-filament-widgets::widget>
     <x-filament::section heading="Para atender hoy">
         @if ($clientes->isEmpty())
-            <p>Nada pendiente: ningún cliente está vencido, por vencer ni cerca del tope.</p>
+            <p>Nada pendiente: ningún cliente está vencido, por vencer, cerca del tope ni sin suscripción.</p>
         @else
             <table style="width: 100%; text-align: left;">
                 <thead>
@@ -13,7 +13,7 @@
                             <td><x-filament::link :href="$url($cliente['id'])">{{ $cliente['empresa'] }}</x-filament::link></td>
                             <td>{{ $cliente['motivo'] }}</td>
                             <td>{{ $cliente['consumo'] }}</td>
-                            <td>{{ $cliente['vence']->format('d/m/Y') }}</td>
+                            <td>{{ $cliente['vence']?->format('d/m/Y') ?? '—' }}</td>
                         </tr>
                     @endforeach
                 </tbody>

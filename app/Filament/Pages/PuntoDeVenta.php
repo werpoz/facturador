@@ -2,6 +2,9 @@
 
 namespace App\Filament\Pages;
 
+use Livewire\Attributes\Locked;
+use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Cache;
 use App\Enums\MedioPago;
 use App\Enums\Permiso;
 use App\Enums\TipoAfectacionIgv;
@@ -73,8 +76,13 @@ class PuntoDeVenta extends Page
         return Permisos::puede(Permiso::EmitirVentas);
     }
 
+    /** Identifies the sale on screen, so a repeated click or a retried request cannot charge it twice. */
+    #[Locked]
+    public string $claveVenta = '';
+
     public function mount(): void
     {
+        $this->claveVenta = (string) Str::uuid();
         $this->clienteId = $this->clientesVarios()?->id;
 
         $recordada = (int) session($this->claveSucursal());
@@ -414,6 +422,13 @@ class PuntoDeVenta extends Page
             $this->tipo = TipoComprobante::Boleta->value;
         }
 
+        $clave = "pos.venta.{$this->claveVenta}";
+        if (! Cache::add($clave, 0, now()->addDay())) {
+            $this->ultimaVentaId = Cache::get($clave) ?: $this->ultimaVentaId;
+
+            return;
+        }
+
         try {
             $comprobante = $ventas->registrar(
                 empresa: Filament::getTenant(),
@@ -427,6 +442,7 @@ class PuntoDeVenta extends Page
                 sucursalId: $this->sucursalId,
             );
         } catch (ValidationException $e) {
+            Cache::forget($clave); // nothing was saved: the cashier can fix it and charge again
             Notification::make()->danger()
                 ->title('No se pudo registrar la venta')
                 ->body(implode("\n", collect($e->errors())->flatten()->all()))
@@ -438,6 +454,7 @@ class PuntoDeVenta extends Page
             return;
         }
 
+        Cache::put($clave, $comprobante->id, now()->addDay());
         $this->ultimaVentaId = $comprobante->id;
         $this->dispatch('venta-registrada');
     }
@@ -465,6 +482,7 @@ class PuntoDeVenta extends Page
     public function nuevaVenta(): void
     {
         $this->vaciar();
+        $this->claveVenta = (string) Str::uuid();
         $this->ultimaVentaId = null;
         $this->busqueda = '';
         $this->medio = MedioPago::Efectivo->value;

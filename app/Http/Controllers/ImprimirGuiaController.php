@@ -29,7 +29,7 @@ class ImprimirGuiaController extends Controller
     {
         return match (true) {
             $g->correlativo === null => 'BORRADOR · AÚN NO EMITIDA · SIN VALOR TRIBUTARIO',
-            $g->empresa->usaSimulador() && ! in_array($g->estado, [EstadoComprobante::Rechazado], true) => 'DOCUMENTO DE PRUEBA · SIN VALOR TRIBUTARIO',
+            ($g->empresa->usaSimulador() || in_array($g->pse_entorno ?? $g->empresa->pse_entorno, ['simulado', 'beta'], true)) && ! in_array($g->estado, [EstadoComprobante::Rechazado], true) => 'DOCUMENTO DE PRUEBA · SIN VALOR TRIBUTARIO',
             in_array($g->estado, [EstadoComprobante::Aceptado, EstadoComprobante::Observado], true) => null,
             $g->estado === EstadoComprobante::Rechazado => 'RECHAZADA POR SUNAT · NO AMPARA EL TRASLADO',
             default => 'PENDIENTE DE ENVÍO A SUNAT · AÚN NO AMPARA EL TRASLADO',

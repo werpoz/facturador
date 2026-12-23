@@ -2,6 +2,7 @@
 
 namespace App\Providers\Filament;
 
+use Filament\Auth\MultiFactor\App\AppAuthentication;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -28,6 +29,10 @@ class BackofficePanelProvider extends PanelProvider
             ->path('backoffice')
             ->viteTheme('resources/css/filament/admin/theme.css')
             ->login()
+            ->multiFactorAuthentication(
+                [AppAuthentication::make()->recoverable()],
+                isRequired: fn () => (bool) config('facturacion.mfa_backoffice'),
+            )
             ->brandName('Facturador · Backoffice')
             ->font('Roboto')
             ->colors(['primary' => Color::Indigo, 'danger' => Color::Rose, 'gray' => Color::Slate])

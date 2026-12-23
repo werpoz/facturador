@@ -88,6 +88,9 @@ class ControlesTest extends TestCase
     private function usarGior(): void
     {
         $this->conectarGiorDePrueba($this->empresa);
+        $this->empresa->update(['pse_entorno' => 'produccion']);
+        config(['facturacion.gior.url_produccion' => 'https://pse.test']);
+        app(\App\Services\Facturacion\Gior\GiorCliente::class)->recordarToken($this->empresa->fresh(), 'jwt-prueba', 120);
         $this->fingirGior($this->giorAceptado());
     }
 
@@ -172,7 +175,7 @@ class ControlesTest extends TestCase
 
         $this->assertSame(0, Comprobante::where('simulado', true)->count());
         $this->assertSame(0, (int) $this->empresa->series()->where('serie', 'B001')->value('correlativo'));
-        $this->assertTrue(Bitacora::where('descripcion', 'like', 'Borró 2 comprobantes de prueba%')->exists());
+        $this->assertTrue(Bitacora::where('descripcion', 'like', 'Borró 2 documentos de prueba%')->exists());
 
         // La numeración real empieza limpia desde 1 (el borrador pendiente se conserva)
         $real = $this->svc->emitir(Comprobante::where('estado', EstadoComprobante::Borrador)->first())->refresh();

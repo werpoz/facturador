@@ -54,7 +54,7 @@ class GuiaService
             $this->validarConexion($g);
 
             if ($primeraVez) {
-                $g->forceFill(['correlativo' => $g->serieRelacion->siguienteCorrelativo(), 'emitido_at' => now()]);
+                $g->forceFill(['correlativo' => $g->serieRelacion->siguienteCorrelativo(), 'emitido_at' => now(), 'pse_entorno' => $g->empresa->entornoDeEmision()]);
             }
 
             $g->estado = EstadoComprobante::Pendiente;
@@ -147,6 +147,11 @@ class GuiaService
             }
 
             return;
+        }
+
+        // Same rule as invoices: test documents must be deleted before issuing for real
+        if ($g->correlativo === null && $this->emision->pruebasImpidenEmitir($empresa)) {
+            throw ValidationException::withMessages(['pse' => 'Esta empresa todavía tiene documentos de prueba. Bórralos en "Datos de la empresa" antes de emitir guías reales.']);
         }
 
         if (! $this->emision->provider($empresa) instanceof EmiteGuias) {

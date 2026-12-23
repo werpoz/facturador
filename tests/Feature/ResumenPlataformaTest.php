@@ -64,7 +64,7 @@ class ResumenPlataformaTest extends TestCase
 
     public function test_para_atender_lista_solo_a_quien_necesita_algo(): void
     {
-        Livewire::test(PorAtender::class)->assertDontSee($this->empresa->razon_social);
+        Livewire::test(PorAtender::class)->assertSee('Sin suscripción');
 
         $s = $this->suscribir();
         $this->assertSame([], app(ResumenPlataforma::class)->porAtender()->all());

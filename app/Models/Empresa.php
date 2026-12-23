@@ -88,8 +88,27 @@ class Empresa extends Model implements HasName
         return $this->hasMany(Compra::class);
     }
 
+    /** Numbered invoices, receipts, notes or dispatch guides: from then on the RUC is fixed. */
+    public function tieneDocumentosEmitidos(): bool
+    {
+        return $this->comprobantes()->withoutGlobalScopes()->whereNotNull('correlativo')->exists()
+            || $this->guiasRemision()->withoutGlobalScopes()->whereNotNull('correlativo')->exists();
+    }
+
+    /** Value stamped on each document when it gets its number. */
+    public function entornoDeEmision(): string
+    {
+        return $this->usaSimulador() ? 'simulado' : ($this->pse_entorno ?: 'beta');
+    }
+
     protected static function booted(): void
     {
+        static::updating(function (Empresa $e) {
+            if ($e->isDirty('ruc') && $e->tieneDocumentosEmitidos()) {
+                throw new \LogicException('El RUC no se puede cambiar: la empresa ya tiene documentos emitidos.');
+            }
+        });
+
         // La sucursal 0000 es el domicilio fiscal: si cambia la dirección de la empresa, cambia también ahí
         static::updated(function (Empresa $e) {
             $campos = ['direccion', 'ubigeo', 'departamento', 'provincia', 'distrito'];

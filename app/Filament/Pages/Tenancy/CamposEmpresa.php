@@ -23,6 +23,8 @@ class CamposEmpresa
                     ->required()
                     ->length(11)
                     ->numeric()
+                    ->disabled(fn (?Empresa $record) => (bool) $record?->tieneDocumentosEmitidos())
+                    ->helperText(fn (?Empresa $record) => $record?->tieneDocumentosEmitidos() ? 'No se puede cambiar: ya hay documentos emitidos.' : null)
                     ->rule('regex:/^(10|15|16|17|20)\d{9}$/')
                     ->validationMessages(['regex' => 'El RUC debe empezar con 10, 15, 16, 17 o 20.'])
                     ->unique(Empresa::class, 'ruc', ignoreRecord: true),

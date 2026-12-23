@@ -13,6 +13,8 @@ use App\Models\Bitacora;
 use App\Models\Comprobante;
 use App\Models\ComprobanteItem;
 use App\Models\Empresa;
+use Illuminate\Database\Eloquent\Builder;
+use App\Models\GuiaRemision;
 use App\Models\LogEnvio;
 use App\Models\Producto;
 use App\Models\Venta;
@@ -115,6 +117,7 @@ class EmisionService
                     'emitido_at' => now(),
                     // Se fija AHORA con qué proveedor se emitió; no cambia aunque la empresa cambie después
                     'simulado' => $c->empresa->usaSimulador(),
+                    'pse_entorno' => $c->empresa->entornoDeEmision(),
                     'cliente_tipo_documento' => $cliente->tipo_documento,
                     'cliente_numero_documento' => $cliente->numero_documento,
                     'cliente_razon_social' => $cliente->razon_social,
@@ -156,6 +159,12 @@ class EmisionService
             $this->pedirRevision($comprobante, $comprobante->simulado
                 ? 'Se numeró con el simulador y la empresa ya usa un proveedor real. Emite un comprobante nuevo.'
                 : 'Se numeró con un proveedor real y la empresa está en modo simulador. Vuelve a configurar el proveedor y pulsa Reintentar.');
+
+            return null;
+        }
+
+        if ($comprobante->pse_entorno === 'beta' && $comprobante->empresa->entornoDeEmision() === 'produccion') {
+            $this->pedirRevision($comprobante, 'Se numeró en modo demo y la empresa ya está en producción. Emite un comprobante nuevo.');
 
             return null;
         }
@@ -278,20 +287,41 @@ class EmisionService
             return;
         }
 
-        if ($this->tieneDatosDePrueba($empresa)) {
+        if ($this->pruebasImpidenEmitir($empresa)) {
             throw ValidationException::withMessages([
                 'pse' => 'Esta empresa todavía tiene comprobantes de prueba. Bórralos en "Datos de la empresa" antes de emitir comprobantes reales.',
             ]);
         }
     }
 
+    /** Simulated documents never mix with a real provider; demo ones must go before production. */
+    public function pruebasImpidenEmitir(Empresa $empresa): bool
+    {
+        $entornos = $empresa->entornoDeEmision() === 'produccion' ? ['simulado', 'beta'] : ['simulado'];
+
+        return $this->dePrueba(Comprobante::query(), $empresa, $entornos)->exists()
+            || $this->dePrueba(GuiaRemision::query(), $empresa, $entornos)->exists();
+    }
+
     public function tieneDatosDePrueba(Empresa $empresa): bool
     {
-        return Comprobante::query()->where('empresa_id', $empresa->id)->where('simulado', true)->exists();
+        return $this->dePrueba(Comprobante::query(), $empresa)->exists()
+            || $this->dePrueba(GuiaRemision::query(), $empresa)->exists();
+    }
+
+    /** Documents numbered with the simulator or in the PSE demo environment. */
+    private function dePrueba(Builder $query, Empresa $empresa, array $entornos = ['simulado', 'beta']): Builder
+    {
+        return $query->where('empresa_id', $empresa->id)->where(function (Builder $q) use ($entornos) {
+            $q->whereIn('pse_entorno', $entornos);
+            if ($q->getModel() instanceof Comprobante) {
+                $q->orWhere('simulado', true);
+            }
+        });
     }
 
     /**
-     * Elimina todo lo emitido con el simulador y devuelve cada serie al último número REAL.
+     * Elimina todo lo emitido con el simulador o en modo demo y devuelve cada serie al último número REAL.
      * Es la única operación que puede borrar comprobantes con número, y queda en la bitácora.
      */
     public function borrarDatosDePrueba(Empresa $empresa): int
@@ -300,11 +330,11 @@ class EmisionService
 
         return DB::transaction(function () use ($empresa) {
             $cantidad = Comprobante::sinProteccion(function () use ($empresa) {
-                $simulados = Comprobante::query()->where('empresa_id', $empresa->id)->where('simulado', true);
+                $simulados = $this->dePrueba(Comprobante::query(), $empresa);
                 $ids = $simulados->pluck('id');
 
                 // Notas reales nunca pueden colgar de un comprobante de prueba, pero por seguridad:
-                Comprobante::query()->whereIn('comprobante_referencia_id', $ids)->where('simulado', false)
+                Comprobante::query()->whereIn('comprobante_referencia_id', $ids)->whereNotIn('id', $ids)
                     ->update(['comprobante_referencia_id' => null]);
 
                 // Lo que las pruebas "vendieron" vuelve al inventario
@@ -320,12 +350,16 @@ class EmisionService
                 return $ids->count();
             });
 
+            // Mass delete on purpose: the model forbids deleting a numbered guide one by one
+            $cantidad += $this->dePrueba(GuiaRemision::query(), $empresa)->delete();
+
             foreach ($empresa->series as $serie) {
-                $ultimoReal = (int) Comprobante::query()->where('serie_id', $serie->id)->max('correlativo');
+                $modelo = $serie->tipo_comprobante === TipoComprobante::Guia ? GuiaRemision::class : Comprobante::class;
+                $ultimoReal = (int) $modelo::query()->where('serie_id', $serie->id)->max('correlativo');
                 $serie->forceFill(['correlativo' => $ultimoReal])->saveQuietly();
             }
 
-            Bitacora::registrar('eliminó', "Borró {$cantidad} comprobantes de prueba y reinició la numeración", $empresa);
+            Bitacora::registrar('eliminó', "Borró {$cantidad} documentos de prueba y reinició la numeración", $empresa);
 
             return $cantidad;
         });

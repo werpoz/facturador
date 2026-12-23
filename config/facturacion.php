@@ -21,6 +21,9 @@ return [
     // Por seguridad está apagado en producción: un negocio real no puede facturar "de mentira".
     'permitir_simulador' => env('PSE_PERMITIR_SIMULADOR', env('APP_ENV', 'production') !== 'production'),
 
+    // Two-factor is mandatory to use the backoffice. On by default in production.
+    'mfa_backoffice' => (bool) env('BACKOFFICE_MFA', env('APP_ENV', 'production') === 'production'),
+
     // Proveedor por defecto si la empresa no tiene uno configurado: fake | gior
     'proveedor_defecto' => env('PSE_PROVEEDOR', 'fake'),
 

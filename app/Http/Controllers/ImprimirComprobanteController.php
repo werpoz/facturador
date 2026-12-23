@@ -45,7 +45,7 @@ class ImprimirComprobanteController extends Controller
     {
         return match (true) {
             $c->estado === EstadoComprobante::Borrador => 'BORRADOR · AÚN NO EMITIDO · SIN VALOR TRIBUTARIO',
-            $c->simulado || ($c->empresa->usaSimulador() && ! in_array($c->estado, [EstadoComprobante::Rechazado, EstadoComprobante::Anulado], true)) => 'DOCUMENTO DE PRUEBA · SIN VALOR TRIBUTARIO',
+            $c->simulado || (($c->empresa->usaSimulador() || ($c->pse_entorno ?? $c->empresa->pse_entorno) !== 'produccion') && ! in_array($c->estado, [EstadoComprobante::Rechazado, EstadoComprobante::Anulado], true)) => 'DOCUMENTO DE PRUEBA · SIN VALOR TRIBUTARIO',
             in_array($c->estado, [EstadoComprobante::Aceptado, EstadoComprobante::Observado], true) => null,
             $c->estado === EstadoComprobante::Rechazado => 'RECHAZADO POR SUNAT · SIN VALOR TRIBUTARIO',
             $c->estado === EstadoComprobante::Anulado => 'COMPROBANTE ANULADO',

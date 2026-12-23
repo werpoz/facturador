@@ -33,7 +33,7 @@ class GuiaRemision extends Model
         'transportista_ruc', 'transportista_razon_social',
         'vehiculo_placa', 'conductor_tipo_documento', 'conductor_numero_documento', 'conductor_nombres', 'conductor_apellidos', 'conductor_licencia',
         'partida_ubigeo', 'partida_direccion', 'llegada_ubigeo', 'llegada_direccion',
-        'sunat_codigo', 'sunat_mensaje', 'hash', 'intentos_envio', 'enviado_at', 'alertado_at', 'revision_at', 'emitido_at',
+        'sunat_codigo', 'sunat_mensaje', 'hash', 'intentos_envio', 'enviado_at', 'alertado_at', 'revision_at', 'emitido_at', 'pse_entorno',
     ];
 
     protected function casts(): array

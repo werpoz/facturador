@@ -27,7 +27,7 @@ class Comprobante extends Model
     protected array $bitacoraIgnorar = [
         'venta_id', 'op_gravadas', 'op_exoneradas', 'op_inafectas', 'op_gratuitas', 'igv_gratuitas', 'igv',
         'sunat_codigo', 'sunat_mensaje', 'hash', 'enlace_pdf', 'enlace_xml', 'enlace_cdr',
-        'intentos_envio', 'enviado_at', 'alertado_at', 'revision_at', 'simulado', 'serie_id', 'emitido_at',
+        'intentos_envio', 'enviado_at', 'alertado_at', 'revision_at', 'simulado', 'pse_entorno', 'serie_id', 'emitido_at',
         'cliente_tipo_documento', 'cliente_numero_documento', 'cliente_razon_social', 'cliente_direccion',
     ];
 
