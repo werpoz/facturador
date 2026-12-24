@@ -147,4 +147,37 @@ class ImportacionTest extends TestCase
         Livewire::test(ManageProductos::class)->callAction('plantilla')->assertFileDownloaded('plantilla-productos.xlsx');
         Livewire::test(ManageClientes::class)->callAction('plantilla')->assertFileDownloaded('plantilla-clientes.xlsx');
     }
+
+    public function test_los_miles_no_se_leen_como_decimales(): void
+    {
+        Livewire::test(ManageProductos::class)->callAction('importar', ['archivo' => $this->csv(
+            "codigo,descripcion,precio_venta,afectacion,stock\n".
+            "M1,Laptop,\"1,250\",exonerado,\"1,000\"\n".
+            "M2,Servidor,\"1.250,50\",exonerado,\"0,500\"\n".
+            "M3,Camion,\"1,250,000.75\",exonerado,\"11,8\"\n"
+        )])->assertHasNoActionErrors();
+
+        $leidos = $this->empresa->productos()->whereIn('codigo', ['M1', 'M2', 'M3'])->orderBy('codigo')->get()
+            ->map(fn ($p) => [$p->precio_unitario, $p->stock])->all();
+        $this->assertSame([['1250.0000', '1000.0000'], ['1250.5000', '0.5000'], ['1250000.7500', '11.8000']], $leidos);
+    }
+
+    public function test_el_error_nombra_la_fila_real_aunque_haya_filas_en_blanco(): void
+    {
+        $archivo = $this->xlsx([['descripcion', 'precio_venta'], ['Bueno', '10'], [], [], ['Malo', 'gratis']]);
+
+        try {
+            app(ImportadorProductos::class)->importar($this->empresa, $archivo->getRealPath(), 'xlsx');
+            $this->fail('Imported a file with wrong rows');
+        } catch (ValidationException $e) {
+            $this->assertStringContainsString('Fila 5:', implode(' ', $e->errors()['archivo']));
+        }
+    }
+
+    public function test_dos_columnas_con_el_mismo_nombre_se_rechazan(): void
+    {
+        Livewire::test(ManageProductos::class)
+            ->callAction('importar', ['archivo' => $this->csv("descripcion,precio_venta,precio_venta\nX,10,20\n")])
+            ->assertNotified('No se importó nada');
+    }
 }

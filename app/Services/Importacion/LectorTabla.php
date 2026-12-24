@@ -3,6 +3,7 @@
 namespace App\Services\Importacion;
 
 use Illuminate\Validation\ValidationException;
+use OpenSpout\Reader\XLSX\Options;
 use OpenSpout\Reader\XLSX\Reader;
 use Throwable;
 
@@ -27,6 +28,10 @@ class LectorTabla
         $cabecera = array_map(fn ($v) => mb_strtolower(trim($v)), array_shift($filas) ?? []);
         if ($faltan = array_diff($obligatorias, $cabecera)) {
             $this->rechazar('Faltan las columnas: '.implode(', ', $faltan).'. Descarga la plantilla.');
+        }
+
+        if (count($cabecera) !== count(array_unique($cabecera)) && array_intersect($obligatorias, array_diff_assoc($cabecera, array_unique($cabecera)))) {
+            $this->rechazar('Hay columnas repetidas en la primera fila: deja una de cada una.');
         }
 
         $datos = [];
@@ -54,7 +59,9 @@ class LectorTabla
 
     private function xlsx(string $ruta): array
     {
-        $lector = new Reader;
+        $opciones = new Options;
+        $opciones->SHOULD_PRESERVE_EMPTY_ROWS = true; // so that errors name the real row
+        $lector = new Reader($opciones);
         $lector->open($ruta);
         $filas = [];
         foreach ($lector->getSheetIterator() as $hoja) {

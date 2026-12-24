@@ -80,13 +80,27 @@ abstract class Importador
         });
     }
 
-    /** "12,50" and "1,250.00" are both accepted; null if it is not a number. */
+    /**
+     * Peru writes "1,250.50"; "1.250,50" and "12,50" are accepted too. A comma followed by groups of three
+     * digits separates thousands ("1,250" is 1250, never 1.25). Null if it is not a number.
+     */
     protected function numero(string $valor): ?string
     {
-        $valor = str_replace(' ', '', $valor);
-        $valor = str_contains($valor, '.') ? str_replace(',', '', $valor) : str_replace(',', '.', $valor);
+        $valor = str_replace([' ', "\u{00A0}"], '', $valor);
+        $coma = strrpos($valor, ',');
+        $punto = strrpos($valor, '.');
 
-        return preg_match('/^\d+(\.\d+)?$/', $valor) ? $valor : null;
+        $miles = match (true) {
+            $coma !== false && $punto !== false => $coma > $punto ? '.' : ',', // the last one is the decimal mark
+            $coma !== false => preg_match('/^[1-9]\d{0,2}(,\d{3})+$/', $valor) ? ',' : null,
+            default => substr_count($valor, '.') > 1 ? '.' : null,
+        };
+        if ($miles !== null) {
+            $valor = str_replace($miles, '', $valor);
+        }
+        $valor = str_replace(',', '.', $valor);
+
+        return preg_match('/^\d{1,9}(\.\d+)?$/', $valor) ? $valor : null;
     }
 
     protected function largo(array $fila, string $campo, int $maximo, array &$errores): ?string
