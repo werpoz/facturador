@@ -141,4 +141,10 @@ class ImportacionTest extends TestCase
             ->callAction('importar', ['archivo' => $this->csv("nombre,algo\nx,y\n")])
             ->assertNotified('No se importó nada');
     }
+
+    public function test_descarga_la_plantilla(): void
+    {
+        Livewire::test(ManageProductos::class)->callAction('plantilla')->assertFileDownloaded('plantilla-productos.xlsx');
+        Livewire::test(ManageClientes::class)->callAction('plantilla')->assertFileDownloaded('plantilla-clientes.xlsx');
+    }
 }

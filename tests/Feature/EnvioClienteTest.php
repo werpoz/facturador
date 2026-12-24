@@ -115,4 +115,11 @@ class EnvioClienteTest extends TestCase
         $this->comprobante->cliente->update(['telefono' => null]);
         $this->assertStringStartsWith('https://wa.me/?text=', $this->compartir()->whatsapp($this->comprobante->fresh()));
     }
+
+    public function test_la_venta_registrada_ofrece_enviarla_por_whatsapp(): void
+    {
+        $producto = $this->empresa->productos()->where('codigo', 'S001')->firstOrFail();
+
+        Livewire::test(PuntoDeVenta::class)->call('agregar', $producto->id)->call('cobrar')->assertSee('https://wa.me/', false);
+    }
 }

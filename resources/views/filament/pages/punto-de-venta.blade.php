@@ -240,6 +240,12 @@
                            href="{{ route('comprobantes.imprimir', ['comprobante' => $venta, 'formato' => 'ticket']) }}">
                             <x-filament::icon icon="heroicon-o-printer" /> Imprimir ticket
                         </a>
+                        @if (app(\App\Services\Comprobantes\CompartirComprobante::class)->disponible($venta))
+                            <a class="pos-btn-secundario" target="_blank" rel="noopener"
+                               href="{{ app(\App\Services\Comprobantes\CompartirComprobante::class)->whatsapp($venta) }}">
+                                <x-filament::icon icon="heroicon-o-chat-bubble-left-right" /> WhatsApp
+                            </a>
+                        @endif
                         <button type="button" class="pos-btn-cobrar" wire:click="nuevaVenta">Nueva venta</button>
                     </div>
                 </div>
