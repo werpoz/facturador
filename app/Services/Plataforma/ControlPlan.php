@@ -108,7 +108,7 @@ class ControlPlan
         return $cache[$empresa->id];
     }
 
-    private function suspension(Empresa $empresa): ?string
+    public function suspension(Empresa $empresa): ?string
     {
         $motivo = Empresa::query()->whereKey($empresa->id)->value('suspendida_motivo');
 

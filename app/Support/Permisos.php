@@ -14,6 +14,7 @@ class Permisos
     /**
      * Writes that a read-only subscription takes away. Voiding (EmitirNotas) stays because SUNAT
      * sets deadlines, and company settings stay so pending documents can still be sent.
+     * A suspension by the platform owner also takes voiding away.
      */
     private const BLOQUEADOS_EN_SOLO_LECTURA = [
         Permiso::EmitirVentas, Permiso::GestionarClientes, Permiso::GestionarProductos,
@@ -27,13 +28,17 @@ class Permisos
         }
 
         // No user = system process (queue, scheduler): pending work must finish
-        if (! auth()->user() || ! in_array($permiso, self::BLOQUEADOS_EN_SOLO_LECTURA, true)) {
+        if (! auth()->user()) {
             return true;
         }
 
         $empresa ??= Filament::getTenant();
 
-        return app(ControlPlan::class)->motivoSoloLectura($empresa) === null;
+        if (in_array($permiso, self::BLOQUEADOS_EN_SOLO_LECTURA, true)) {
+            return app(ControlPlan::class)->motivoSoloLectura($empresa) === null;
+        }
+
+        return $permiso !== Permiso::EmitirNotas || app(ControlPlan::class)->suspension($empresa) === null;
     }
 
     /** Read-only by subscription, but the user's role still allows voiding with a credit note. */

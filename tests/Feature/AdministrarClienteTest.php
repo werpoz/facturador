@@ -3,18 +3,23 @@
 namespace Tests\Feature;
 
 use App\Enums\AlExceder;
+use App\Enums\Permiso;
 use App\Filament\Backoffice\Resources\Pages\ListClientesPlataforma;
 use App\Filament\Backoffice\Resources\Pages\ViewClientePlataforma;
 use App\Filament\Pages\PuntoDeVenta;
 use App\Models\Comprobante;
+use App\Models\ComunicacionBaja;
 use App\Models\Empresa;
 use App\Models\User;
 use App\Notifications\InvitacionUsuario;
+use App\Services\Facturacion\BajaService;
 use App\Services\Plataforma\ControlPlan;
+use App\Support\Permisos;
 use Database\Seeders\DatabaseSeeder;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -150,5 +155,24 @@ class AdministrarClienteTest extends TestCase
 
         Livewire::test(ListClientesPlataforma::class)->assertSee('A medida')->assertDontSee('Sin suscripción');
         $this->ficha()->assertSee('A medida');
+    }
+
+    public function test_suspendida_tampoco_puede_anular_ni_emitir_notas_de_credito(): void
+    {
+        $this->vender();
+        $venta = Comprobante::latest('id')->firstOrFail();
+        $this->panel('backoffice');
+        $this->ficha()->callAction('suspender', ['motivo' => 'Contrato terminado.']);
+        $this->panel('admin');
+
+        $this->assertFalse(Permisos::puede(Permiso::EmitirNotas));
+        $this->assertFalse(Permisos::soloNotasDeCredito());
+        try {
+            app(BajaService::class)->solicitar($venta, 'error de datos');
+            $this->fail('A suspended company voided a document');
+        } catch (ValidationException $e) {
+            $this->assertStringContainsString('suspendida', collect($e->errors())->flatten()->implode(' '));
+        }
+        $this->assertSame(0, ComunicacionBaja::count());
     }
 }
