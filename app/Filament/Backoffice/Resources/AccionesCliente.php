@@ -105,6 +105,28 @@ class AccionesCliente
             });
     }
 
+    public static function anularPago(): Action
+    {
+        return Action::make('anularPago')
+            ->label('Anular pago')
+            ->icon('heroicon-o-receipt-refund')
+            ->color('danger')
+            ->visible(fn (Empresa $record) => ClientePlataformaResource::esSuperadmin()
+                && $record->suscripcion?->pagosAnulables()->isNotEmpty())
+            ->modalDescription('Si el pago extendió el vencimiento, vuelve a la fecha anterior. No se puede deshacer.')
+            ->schema([
+                Select::make('pago_id')->label('Pago')->required()
+                    ->options(fn (Empresa $record) => $record->suscripcion->pagosAnulables()->mapWithKeys(fn ($p) => [
+                        $p->id => "{$p->fecha->format('d/m/Y')} · S/ {$p->monto} · {$p->meses} mes(es)",
+                    ])->all()),
+                TextInput::make('motivo')->label('Motivo')->required()->maxLength(200),
+            ])
+            ->action(function (Empresa $record, array $data) {
+                $record->suscripcion->anularPago((int) $data['pago_id'], $data['motivo']);
+                Notification::make()->success()->title('Pago anulado')->send();
+            });
+    }
+
     /** The company's own people; platform owners are not managed from here. */
     private static function usuarios(Empresa $empresa, ?string $rol = null): array
     {

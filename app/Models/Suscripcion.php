@@ -64,7 +64,9 @@ class Suscripcion extends Model
         return DB::transaction(function () use ($monto, $meses, $nota) {
             $actual = static::query()->lockForUpdate()->findOrFail($this->id);
 
+            $venceAnterior = null;
             if ($meses > 0) {
+                $venceAnterior = $actual->vence;
                 $desde = $actual->vencida() ? today() : $actual->vence;
                 $actual->update(['vence' => $desde->copy()->addMonthsNoOverflow($meses)]);
                 $this->vence = $actual->vence;
@@ -72,7 +74,36 @@ class Suscripcion extends Model
 
             return $actual->pagos()->create([
                 'fecha' => today(), 'monto' => $monto, 'meses' => $meses, 'nota' => $nota, 'user_id' => auth()->id(),
+                'vence_anterior' => $venceAnterior,
             ]);
+        });
+    }
+
+    /**
+     * Payments that can be voided: any that did not extend the expiry, and of those that did only the latest,
+     * so the expiry date can be restored exactly.
+     */
+    public function pagosAnulables(): \Illuminate\Support\Collection
+    {
+        $vigentes = $this->pagos()->whereNull('anulado_at')->latest('id')->get();
+        $ultimoConMeses = $vigentes->firstWhere('meses', '>', 0)?->id;
+
+        return $vigentes->filter(fn (PagoSuscripcion $p) => $p->meses === 0 || $p->id === $ultimoConMeses)->values();
+    }
+
+    public function anularPago(int $pagoId, string $motivo): void
+    {
+        DB::transaction(function () use ($pagoId, $motivo) {
+            $actual = static::query()->lockForUpdate()->findOrFail($this->id);
+            $pago = $actual->pagosAnulables()->firstOrFail('id', $pagoId);
+
+            if ($pago->meses > 0) {
+                // Payments recorded before the previous date was kept: take the months back
+                $actual->update(['vence' => $pago->vence_anterior ?? $actual->vence->copy()->subMonthsNoOverflow($pago->meses)]);
+                $this->vence = $actual->vence;
+            }
+
+            $pago->update(['anulado_at' => now(), 'anulado_motivo' => $motivo]);
         });
     }
 

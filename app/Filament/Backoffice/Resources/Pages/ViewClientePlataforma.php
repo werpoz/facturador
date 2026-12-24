@@ -21,6 +21,7 @@ class ViewClientePlataforma extends ViewRecord
         return [
             ClientePlataformaResource::accionPago(),
             ClientePlataformaResource::accionSuscripcion(),
+            AccionesCliente::anularPago(),
             AccionesCliente::editar(),
             AccionesCliente::agregarAdmin(),
             AccionesCliente::reenviarAcceso(),

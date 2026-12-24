@@ -22,7 +22,7 @@ class ResumenPlataforma
         $clientes = $this->clientes();
 
         return [
-            'cobrado_mes' => (float) PagoSuscripcion::query()->whereDate('fecha', '>=', today()->startOfMonth())->sum('monto'),
+            'cobrado_mes' => (float) PagoSuscripcion::query()->whereNull('anulado_at')->whereDate('fecha', '>=', today()->startOfMonth())->sum('monto'),
             'excedente' => (float) $clientes->sum('excedente'),
             'activas' => $clientes->where('bloqueado', false)->count(),
             'por_vencer' => $clientes->where('motivo', 'Por vencer')->count(),
@@ -52,7 +52,7 @@ class ResumenPlataforma
 
             return [
                 'mes' => $desde->format('m/Y'),
-                'cobrado' => (float) PagoSuscripcion::query()
+                'cobrado' => (float) PagoSuscripcion::query()->whereNull('anulado_at')
                     ->whereDate('fecha', '>=', $desde)->whereDate('fecha', '<', $hasta)->sum('monto'),
                 'documentos' => collect([Comprobante::class, GuiaRemision::class])->sum(fn (string $modelo) => $modelo::query()
                     ->withoutGlobalScopes()

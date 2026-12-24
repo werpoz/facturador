@@ -3,6 +3,10 @@
 namespace App\Filament\Backoffice\Resources;
 
 use App\Enums\AlExceder;
+use App\Enums\EstadoComprobante;
+use App\Models\Comprobante;
+use App\Models\GuiaRemision;
+use Illuminate\Support\Collection;
 use App\Filament\Concerns\EtiquetasEnEspanol;
 use App\Filament\Concerns\SoloPlataforma;
 use App\Filament\Backoffice\Resources\Pages\ListClientesPlataforma;
@@ -98,6 +102,20 @@ class ClientePlataformaResource extends Resource
                 self::accionPago(),
                 self::accionHistorial(),
             ]);
+    }
+
+    /** The latest 50 invoices, notes and guides of the company that did not reach SUNAT. */
+    private static function documentosConProblemas(Empresa $empresa): Collection
+    {
+        return collect([Comprobante::class, GuiaRemision::class])
+            ->flatMap(fn (string $modelo) => $modelo::query()
+                ->withoutGlobalScopes()
+                ->where('empresa_id', $empresa->id)
+                ->whereNotNull('correlativo')
+                ->where(fn ($q) => $q->whereIn('estado', [EstadoComprobante::Rechazado, EstadoComprobante::Error])
+                    ->orWhereNotNull('revision_at'))
+                ->latest('emitido_at')->limit(50)->get())
+            ->sortByDesc('emitido_at')->take(50)->values();
     }
 
     /** A subscription without a plan was agreed with that client. */
@@ -236,6 +254,12 @@ class ClientePlataformaResource extends Resource
                     TextEntry::make('rol')->label('Rol'),
                 ]),
             ]),
+            Section::make('Documentos con problemas')
+                ->description('Rechazados por SUNAT, con error de envío o esperando revisión.')
+                ->columnSpanFull()->schema([
+                    View::make('filament.plataforma.problemas')
+                        ->viewData(fn (Empresa $record) => ['documentos' => self::documentosConProblemas($record)]),
+                ]),
             Section::make('Pagos')->columnSpanFull()->schema([
                 View::make('filament.plataforma.pagos')
                     ->viewData(fn (Empresa $record) => [
