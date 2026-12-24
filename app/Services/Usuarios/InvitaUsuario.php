@@ -20,11 +20,17 @@ class InvitaUsuario
     {
         $user = User::create(['name' => $nombre, 'email' => $email, 'password' => Str::password(40)]);
 
+        $this->enviarAcceso($user, $empresa);
+
+        return $user;
+    }
+
+    /** Sends the link to set a password; only the owner of the mailbox receives it. */
+    public function enviarAcceso(User $user, Empresa $empresa): void
+    {
         // The link always points to the client panel, whoever sends the invitation
         $panel = Filament::getPanel('admin');
         $token = Password::broker($panel->getAuthPasswordBroker())->createToken($user);
         $user->notify(new InvitacionUsuario($panel->getResetPasswordUrl($token, $user), $empresa->getFilamentName()));
-
-        return $user;
     }
 }

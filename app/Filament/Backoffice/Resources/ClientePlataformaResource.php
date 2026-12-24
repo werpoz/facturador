@@ -65,7 +65,9 @@ class ClientePlataformaResource extends Resource
             ->columns([
                 TextColumn::make('razon_social')->label('Empresa')->searchable()->wrap()
                     ->description(fn (Empresa $record) => $record->ruc),
-                TextColumn::make('suscripcion.plan.nombre')->label('Plan')->placeholder('Sin suscripción'),
+                TextColumn::make('plan')->label('Plan')
+                    ->state(fn (Empresa $record) => self::nombrePlan($record))
+                    ->placeholder('Sin suscripción'),
                 TextColumn::make('consumo')->label('Documentos del periodo')
                     ->state(fn (Empresa $record) => ($s = $record->suscripcion)
                         ? $control()->usados($s).' / '.($s->limite_documentos ?? 'sin tope')
@@ -83,11 +85,12 @@ class ClientePlataformaResource extends Resource
                 TextColumn::make('suscripcion.vence')->label('Vence')->date('d/m/Y')->placeholder('—'),
                 TextColumn::make('situacion')->label('Estado')->badge()
                     ->state(fn (Empresa $record) => match (true) {
+                        $record->suspendida_motivo !== null => 'Suspendida',
                         $record->suscripcion === null => 'Sin límites',
                         $control()->motivoSoloLectura($record) !== null => 'Solo lectura',
                         default => 'Activa',
                     })
-                    ->color(fn (string $state) => ['Solo lectura' => 'danger', 'Activa' => 'success'][$state] ?? 'gray'),
+                    ->color(fn (string $state) => ['Suspendida' => 'danger', 'Solo lectura' => 'danger', 'Activa' => 'success'][$state] ?? 'gray'),
             ])
             ->recordUrl(fn (Empresa $record) => self::getUrl('view', ['record' => $record]))
             ->recordActions([
@@ -95,6 +98,14 @@ class ClientePlataformaResource extends Resource
                 self::accionPago(),
                 self::accionHistorial(),
             ]);
+    }
+
+    /** A subscription without a plan was agreed with that client. */
+    private static function nombrePlan(Empresa $empresa): ?string
+    {
+        $s = $empresa->suscripcion;
+
+        return $s ? ($s->plan?->nombre ?? 'A medida') : null;
     }
 
     public static function accionSuscripcion(): Action
@@ -187,7 +198,9 @@ class ClientePlataformaResource extends Resource
 
         return $schema->components([
             Section::make('Suscripción')->columns(4)->columnSpanFull()->schema([
-                TextEntry::make('suscripcion.plan.nombre')->label('Plan')->placeholder('Sin suscripción'),
+                TextEntry::make('plan')->label('Plan')
+                    ->state(fn (Empresa $record) => self::nombrePlan($record))
+                    ->placeholder('Sin suscripción'),
                 TextEntry::make('suscripcion.precio')->label('Precio mensual')->money('PEN')->placeholder('—'),
                 TextEntry::make('suscripcion.vence')->label('Vence')->date('d/m/Y')->placeholder('—'),
                 TextEntry::make('suscripcion.al_exceder')->label('Al pasar el tope')->placeholder('—'),

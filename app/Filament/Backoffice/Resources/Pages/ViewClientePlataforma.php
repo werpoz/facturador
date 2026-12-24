@@ -2,6 +2,7 @@
 
 namespace App\Filament\Backoffice\Resources\Pages;
 
+use App\Filament\Backoffice\Resources\AccionesCliente;
 use App\Filament\Backoffice\Resources\ClientePlataformaResource;
 use Filament\Resources\Pages\ViewRecord;
 use Illuminate\Contracts\Support\Htmlable;
@@ -20,6 +21,11 @@ class ViewClientePlataforma extends ViewRecord
         return [
             ClientePlataformaResource::accionPago(),
             ClientePlataformaResource::accionSuscripcion(),
+            AccionesCliente::editar(),
+            AccionesCliente::agregarAdmin(),
+            AccionesCliente::reenviarAcceso(),
+            AccionesCliente::suspender(),
+            AccionesCliente::reactivar(),
         ];
     }
 }

@@ -101,11 +101,18 @@ class ControlPlan
         $cache = request()->attributes->get(self::CACHE, []);
         if (! array_key_exists($empresa->id, $cache)) {
             $s = $this->suscripcion($empresa);
-            $cache[$empresa->id] = $s ? $this->motivo($s) : null;
+            $cache[$empresa->id] = $this->suspension($empresa) ?? ($s ? $this->motivo($s) : null);
             request()->attributes->set(self::CACHE, $cache);
         }
 
         return $cache[$empresa->id];
+    }
+
+    private function suspension(Empresa $empresa): ?string
+    {
+        $motivo = Empresa::query()->whereKey($empresa->id)->value('suspendida_motivo');
+
+        return $motivo === null ? null : "Tu cuenta está suspendida: {$motivo}";
     }
 
     private function motivo(Suscripcion $s): ?string
@@ -128,7 +135,7 @@ class ControlPlan
     {
         $s = Suscripcion::query()->where('empresa_id', $empresa->id)->lockForUpdate()->first();
 
-        if ($s && ($motivo = $this->motivo($s))) {
+        if ($motivo = $this->suspension($empresa) ?? ($s ? $this->motivo($s) : null)) {
             throw ValidationException::withMessages(['plan' => $motivo]);
         }
     }
