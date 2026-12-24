@@ -106,7 +106,7 @@ class CobrosTest extends TestCase
         $c->forceFill(['estado' => EstadoComprobante::Rechazado, 'sunat_mensaje' => 'RUC del receptor no existe'])->save();
         $this->panel('backoffice');
 
-        $this->ficha()->assertSee($c->numero_completo)->assertSee('RUC del receptor no existe');
+        $this->ficha()->assertSee($c->numero)->assertSee('RUC del receptor no existe');
     }
 
     public function test_avisa_por_correo_una_vez_en_cada_etapa_del_vencimiento(): void

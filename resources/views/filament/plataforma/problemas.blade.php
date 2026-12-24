@@ -9,7 +9,7 @@
             @foreach ($documentos as $documento)
                 <tr>
                     <td>{{ $documento->emitido_at?->format('d/m/Y') }}</td>
-                    <td>{{ $documento->numero_completo }}</td>
+                    <td>{{ $documento->numero }}</td>
                     <td>{{ $documento->estado->getLabel() }}</td>
                     <td>{{ $documento->sunat_mensaje }}</td>
                 </tr>
