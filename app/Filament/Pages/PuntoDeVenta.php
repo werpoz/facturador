@@ -5,7 +5,6 @@ namespace App\Filament\Pages;
 use Throwable;
 use Livewire\Attributes\Locked;
 use Illuminate\Support\Str;
-use Illuminate\Support\Facades\Cache;
 use App\Enums\MedioPago;
 use App\Enums\Permiso;
 use App\Enums\TipoAfectacionIgv;
@@ -423,17 +422,12 @@ class PuntoDeVenta extends Page
             $this->tipo = TipoComprobante::Boleta->value;
         }
 
-        $clave = "pos.venta.{$this->claveVenta}";
-        if (! Cache::add($clave, 0, now()->addDay())) {
-            $this->ultimaVentaId = Cache::get($clave) ?: $this->ultimaVentaId;
-            if ($this->ultimaVentaId === null) {
-                Notification::make()->warning()->title('La venta se está registrando')->body('Espera unos segundos y revisa el listado de comprobantes.')->send();
-            }
+        // This sale was already saved (repeated click or retried request): show it, do not charge again
+        if ($guardada = $this->ventaGuardada()) {
+            $this->ultimaVentaId = $guardada->id;
 
             return;
         }
-
-        $antes = (int) Comprobante::query()->max('id');
 
         try {
             $comprobante = $ventas->registrar(
@@ -446,33 +440,47 @@ class PuntoDeVenta extends Page
                 usuario: auth()->user(),
                 totalEsperado: $this->totales['total'],
                 sucursalId: $this->sucursalId,
+                claveVenta: $this->claveVenta,
             );
-        } catch (ValidationException $e) {
-            Cache::forget($clave); // nothing was saved: the cashier can fix it and charge again
-            Notification::make()->danger()
-                ->title('No se pudo registrar la venta')
-                ->body(implode("\n", collect($e->errors())->flatten()->all()))
-                ->duration(10000)
-                ->send();
-
-            $this->actualizarPrecios(); // por si el motivo fue un cambio de precio o de stock
-
-            return;
         } catch (Throwable $e) {
-            report($e);
-            // The failure may come after the sale was committed (e.g. queueing the send)
-            $comprobante = Comprobante::query()->where('id', '>', $antes)->where('user_id', auth()->id())->first();
+            // The failure may come after the sale was saved, or a concurrent request saved it first
+            $comprobante = $this->ventaGuardada();
             if (! $comprobante) {
-                Cache::forget($clave);
-                Notification::make()->danger()->title('No se pudo registrar la venta')->body('Ocurrió un error. Vuelve a intentar.')->send();
+                $this->avisarVentaFallida($e);
 
                 return;
             }
+            report($e);
         }
 
-        Cache::put($clave, $comprobante->id, now()->addDay());
         $this->ultimaVentaId = $comprobante->id;
         $this->dispatch('venta-registrada');
+    }
+
+    private function ventaGuardada(): ?Comprobante
+    {
+        return Comprobante::query()
+            ->where('empresa_id', Filament::getTenant()->id)
+            ->where('clave_venta', $this->claveVenta)
+            ->first();
+    }
+
+    private function avisarVentaFallida(Throwable $e): void
+    {
+        if (! $e instanceof ValidationException) {
+            report($e);
+            Notification::make()->danger()->title('No se pudo registrar la venta')->body('Ocurrió un error. Vuelve a intentar.')->send();
+
+            return;
+        }
+
+        Notification::make()->danger()
+            ->title('No se pudo registrar la venta')
+            ->body(implode("\n", collect($e->errors())->flatten()->all()))
+            ->duration(10000)
+            ->send();
+
+        $this->actualizarPrecios(); // por si el motivo fue un cambio de precio o de stock
     }
 
     /** Pone al día precio y stock de lo que hay en la venta, según el catálogo actual. */

@@ -42,6 +42,7 @@ class VentaRapidaService
         ?User $usuario = null,
         ?string $totalEsperado = null,
         ?int $sucursalId = null,
+        ?string $claveVenta = null,
     ): Comprobante {
         if ($carrito === []) {
             throw ValidationException::withMessages(['carrito' => 'Agrega al menos un producto.']);
@@ -116,7 +117,7 @@ class VentaRapidaService
             $vuelto = $montoRecibido->minus($total);
         }
 
-        return DB::transaction(function () use ($empresa, $tipo, $cliente, $serie, $items, $total, $medio, $montoRecibido, $vuelto, $usuario) {
+        return DB::transaction(function () use ($empresa, $tipo, $cliente, $serie, $items, $total, $medio, $montoRecibido, $vuelto, $usuario, $claveVenta) {
             // Bloqueos de escritura AL INICIO y siempre en el mismo orden (serie, luego productos por id).
             // Sin esto, insertar los ítems toma un bloqueo de lectura sobre el producto y la serie que
             // después hay que convertir en uno de escritura (para descontar stock y asignar el número):
@@ -134,6 +135,7 @@ class VentaRapidaService
                 'forma_pago' => 'Contado',
                 'estado' => EstadoComprobante::Borrador,
                 'user_id' => $usuario?->id,
+                'clave_venta' => $claveVenta, // unique: the same sale cannot be saved twice
             ]);
             $comprobante->items()->createMany($items);
 

@@ -126,7 +126,7 @@ class Comprobante extends Model
         'op_gravadas', 'op_exoneradas', 'op_inafectas', 'op_gratuitas', 'igv_gratuitas', 'igv', 'total',
         'estado', 'sunat_codigo', 'sunat_mensaje', 'hash',
         'enlace_pdf', 'enlace_xml', 'enlace_cdr', 'intentos_envio', 'enviado_at',
-        'observaciones', 'user_id', 'simulado', 'alertado_at', 'revision_at', 'emitido_at',
+        'observaciones', 'user_id', 'clave_venta', 'simulado', 'alertado_at', 'revision_at', 'emitido_at',
         'cliente_tipo_documento', 'cliente_numero_documento', 'cliente_razon_social', 'cliente_direccion',
     ];
 

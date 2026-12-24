@@ -16,9 +16,11 @@ use App\Models\User;
 use App\Services\Facturacion\EmisionService;
 use App\Services\Facturacion\GuiaService;
 use App\Services\Plataforma\ResumenPlataforma;
+use App\Services\Ventas\VentaRapidaService;
 use Database\Seeders\DatabaseSeeder;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -209,5 +211,76 @@ class ProduccionTest extends TestCase
         $pos->call('cobrar');
 
         $this->assertSame($antes + 1, Comprobante::count());
+    }
+
+    /** Replaces the sale service: $antes runs around the real one to simulate a failure. */
+    private function servicioDeVenta(\Closure $antes): void
+    {
+        $real = app(VentaRapidaService::class);
+        $this->app->bind(VentaRapidaService::class, fn () => new class($real, $antes) extends VentaRapidaService
+        {
+            public function __construct(private VentaRapidaService $real, private \Closure $falla) {}
+
+            public function registrar(mixed ...$args): Comprobante
+            {
+                return ($this->falla)($this->real, $args);
+            }
+        });
+    }
+
+    public function test_si_falla_una_pestana_no_muestra_la_venta_de_la_otra(): void
+    {
+        $antes = Comprobante::count();
+        $fallida = $this->venderEnPos();
+        $this->servicioDeVenta(function (VentaRapidaService $real, array $args) {
+            // The same cashier completes a sale in another tab, then this one fails without saving
+            $real->registrar(...['claveVenta' => (string) \Str::uuid()] + $args);
+            throw new \RuntimeException('base caída');
+        });
+
+        $fallida->call('cobrar')
+            ->assertNotified('No se pudo registrar la venta')
+            ->assertSet('ultimaVentaId', null);
+        $this->assertSame($antes + 1, Comprobante::count());
+    }
+
+    public function test_un_error_despues_de_guardar_muestra_la_venta_guardada(): void
+    {
+        $antes = Comprobante::count();
+        $pos = $this->venderEnPos();
+        $this->servicioDeVenta(function (VentaRapidaService $real, array $args) {
+            $real->registrar(...$args);
+            throw new \RuntimeException('cola caída');
+        });
+
+        $pos->call('cobrar');
+
+        $this->assertSame($antes + 1, Comprobante::count());
+        $pos->assertSet('ultimaVentaId', Comprobante::latest('id')->value('id'));
+    }
+
+    public function test_la_base_impide_cobrar_dos_veces_aunque_se_pierda_la_cache(): void
+    {
+        $antes = Comprobante::count();
+        $pos = $this->venderEnPos();
+        $reintento = clone $pos;
+
+        $pos->call('cobrar');
+        Cache::flush();
+        $reintento->call('cobrar');
+
+        $this->assertSame($antes + 1, Comprobante::count());
+        $reintento->assertSet('ultimaVentaId', Comprobante::latest('id')->value('id'));
+    }
+
+    public function test_duplicar_una_venta_de_caja_no_copia_su_clave(): void
+    {
+        $this->venderEnPos()->call('cobrar');
+        $original = Comprobante::latest('id')->firstOrFail();
+        $this->assertNotNull($original->clave_venta);
+
+        $copia = app(EmisionService::class)->duplicar($original);
+
+        $this->assertNull($copia->clave_venta);
     }
 }

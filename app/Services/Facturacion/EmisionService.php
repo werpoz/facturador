@@ -608,7 +608,7 @@ class EmisionService
         return DB::transaction(function () use ($original, $userId) {
             $copia = $original->replicate([
                 'correlativo', 'estado', 'sunat_codigo', 'sunat_mensaje', 'hash',
-                'enlace_pdf', 'enlace_xml', 'enlace_cdr', 'intentos_envio', 'enviado_at',
+                'enlace_pdf', 'enlace_xml', 'enlace_cdr', 'intentos_envio', 'enviado_at', 'clave_venta',
             ]);
             $copia->fill([
                 'estado' => EstadoComprobante::Borrador,
