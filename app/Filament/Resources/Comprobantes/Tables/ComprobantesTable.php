@@ -12,6 +12,7 @@ use App\Services\Facturacion\BajaService;
 use App\Services\Facturacion\EmisionService;
 use App\Support\Permisos;
 use Filament\Actions\Action;
+use App\Filament\Resources\Comprobantes\AccionesEnvio;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
@@ -98,6 +99,7 @@ class ComprobantesTable
                         ->url(fn (Comprobante $r) => route('comprobantes.imprimir', $r))
                         ->openUrlInNewTab()
                         ->visible(fn (Comprobante $r) => $r->correlativo !== null),
+                    ...AccionesEnvio::todas(),
                     ...self::accionesArchivos(),
                     self::accionGuia(),
                     self::accionBaja(),

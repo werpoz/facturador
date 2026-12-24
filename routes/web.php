@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\CompartirComprobanteController;
 use App\Http\Controllers\DescargarCpeController;
 use App\Http\Controllers\ImprimirComprobanteController;
 use App\Http\Controllers\ImprimirCotizacionController;
@@ -20,3 +21,8 @@ Route::get('/guias/{guia}/imprimir', ImprimirGuiaController::class)
 
 Route::get('/comprobantes/{comprobante}/imprimir', ImprimirComprobanteController::class)
     ->name('comprobantes.imprimir');
+
+// Customers have no account: the signature of the link is what grants access
+Route::get('/d/{comprobante}', CompartirComprobanteController::class)
+    ->middleware(['signed', 'throttle:60,1'])
+    ->name('comprobantes.publico');

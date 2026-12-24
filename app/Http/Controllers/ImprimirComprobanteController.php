@@ -10,6 +10,7 @@ use BaconQrCode\Renderer\ImageRenderer;
 use BaconQrCode\Renderer\RendererStyle\RendererStyle;
 use BaconQrCode\Writer;
 use Filament\Facades\Filament;
+use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
 
 class ImprimirComprobanteController extends Controller
@@ -24,6 +25,12 @@ class ImprimirComprobanteController extends Controller
 
         abort_unless($user->canAccessTenant($comprobante->empresa), 403);
 
+        return self::vista($request, $comprobante, ['a4' => '?formato=a4', 'ticket' => '?formato=ticket']);
+    }
+
+    /** @param  array{a4: string, ticket: string}  $enlaces  links of the format switch */
+    public static function vista(Request $request, Comprobante $comprobante, array $enlaces): View
+    {
         $comprobante->load(['empresa', 'cliente', 'items', 'referencia', 'serieRelacion.sucursal']);
 
         // Solo un comprobante ACEPTADO por SUNAT (y no simulado) tiene valor tributario.
@@ -38,6 +45,7 @@ class ImprimirComprobanteController extends Controller
             'qrSvg' => $advertencia ? null : self::qr($comprobante),
             'letras' => NumeroALetras::convertir($comprobante->total, $comprobante->moneda->value),
             'formato' => $request->query('formato') === 'ticket' ? 'ticket' : 'a4',
+            'enlaces' => $enlaces,
         ]);
     }
 

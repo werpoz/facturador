@@ -16,8 +16,8 @@
 <body class="{{ $formato }}">
 <div class="acciones">
     <button onclick="window.print()">Imprimir</button>
-    <a href="?formato=a4">Formato A4</a>
-    <a href="?formato=ticket">Ticket 80 mm</a>
+    <a href="{{ $enlaces['a4'] }}">Formato A4</a>
+    <a href="{{ $enlaces['ticket'] }}">Ticket 80 mm</a>
 </div>
 
 <div class="hoja">

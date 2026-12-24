@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Comprobantes\Pages;
 
 use App\Enums\EstadoComprobante;
 use App\Enums\Permiso;
+use App\Filament\Resources\Comprobantes\AccionesEnvio;
 use App\Filament\Resources\Comprobantes\ComprobanteResource;
 use App\Filament\Resources\Comprobantes\Tables\ComprobantesTable;
 use App\Models\Comprobante;
@@ -33,6 +34,7 @@ class ViewComprobante extends ViewRecord
                 ->color('gray')
                 ->visible(fn (Comprobante $record) => $record->estado === EstadoComprobante::Pendiente)
                 ->action(fn () => $this->redirect(static::getUrl(['record' => $this->record]))),
+            ...AccionesEnvio::todas(),
             ...ComprobantesTable::accionesArchivos(),
             Action::make('imprimir')
                 ->icon(Heroicon::OutlinedPrinter)
