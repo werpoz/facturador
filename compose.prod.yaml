@@ -1,0 +1,87 @@
+# Production stack:  docker compose --env-file docker/prod/app.env -f compose.prod.yaml up -d --build
+name: ${STACK_NAME:-facturador-prod}
+
+x-app: &app
+  image: facturador:${APP_TAG:-latest}
+  env_file: ${ENV_FILE:-docker/prod/app.env}
+  volumes:
+    - storage:/app/storage
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "5" }
+
+# Workers start only after the schema is up to date
+x-after-migrate: &after-migrate
+  migrate:
+    condition: service_completed_successfully
+
+services:
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: ${DB_DATABASE:?set it in the env file}
+      MYSQL_USER: ${DB_USERNAME:?set it in the env file}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?set it in the env file}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set it in the env file}
+    volumes:
+      - db:/var/lib/mysql
+    healthcheck:
+      # Over TCP: the temporary server used on first start only listens on the socket
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "5" }
+
+  migrate:
+    <<: *app
+    build:
+      context: .
+      dockerfile: docker/prod/Dockerfile
+    command: php artisan migrate --force
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  app:
+    <<: *app
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+      - "${HTTPS_PORT:-443}:443/udp"
+    volumes:
+      - storage:/app/storage
+      - caddy_data:/data
+      - caddy_config:/config
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:2019/metrics"]
+      interval: 30s
+    depends_on: *after-migrate
+
+  queue:
+    <<: *app
+    command: php artisan queue:work --tries=3 --timeout=150 --max-time=3600
+    # Longer than a job may run, so a deploy does not cut an emission in half
+    stop_grace_period: 160s
+    healthcheck:
+      disable: true
+    depends_on: *after-migrate
+
+  scheduler:
+    <<: *app
+    command: php artisan schedule:work
+    healthcheck:
+      disable: true
+    depends_on: *after-migrate
+
+volumes:
+  db:
+  storage:
+  caddy_data:
+  caddy_config:
