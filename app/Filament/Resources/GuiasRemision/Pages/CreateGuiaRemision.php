@@ -10,6 +10,7 @@ use App\Filament\Resources\GuiasRemision\Schemas\GuiaRemisionForm;
 use App\Models\Comprobante;
 use App\Models\GuiaRemision;
 use App\Services\Facturacion\GuiaService;
+use App\Services\Plataforma\ControlPlan;
 use Filament\Facades\Filament;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Database\Eloquent\Model;
@@ -84,6 +85,8 @@ class CreateGuiaRemision extends CreateRecord
 
         try {
             return DB::transaction(function () use ($empresa, $data, $items) {
+                app(ControlPlan::class)->bloquear($empresa->id); // primero: ver ControlPlan::bloquear
+
                 $serie = $empresa->series()->findOrFail($data['serie_id']);
 
                 /** @var GuiaRemision $guia */

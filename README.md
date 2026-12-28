@@ -112,7 +112,7 @@ Cerrado después (`tests/Feature/CierreHallazgosTest.php`):
 - **Protección en la propia base de datos.** Las llaves foráneas impiden borrar un producto con kardex o ventas,
   y una empresa con comprobantes, ventas, pagos, kardex o bitácora, aunque alguien entre directo a la base.
 - **Bitácora de ítems.** Agregar, cambiar o quitar un ítem de un borrador ya existente queda registrado.
-- **Concurrencia en la integración continua.** `bash tests/Concurrencia/correr.sh` corre los cuatro escenarios
+- **Concurrencia en la integración continua.** `bash tests/Concurrencia/correr.sh` corre los escenarios
   contra MySQL y falla si algo no cuadra; el flujo de GitHub lo ejecuta en cada cambio.
 
 **Único pendiente de la auditoría (depende del PSE):** consultar el estado de un comprobante antes de reenviarlo,
@@ -129,7 +129,12 @@ Los permisos se verifican en la pantalla **y** en el servicio de emisión, así 
 
 **Bitácora** (*Configuración → Bitácora*). Registra quién creó, modificó o eliminó clientes, productos, series,
 usuarios, datos de la empresa y comprobantes, con el valor anterior y el nuevo. Los secretos (token del PSE) se
-registran sin mostrar su valor. La bitácora no se puede modificar ni borrar.
+registran sin mostrar su valor. La bitácora no se puede modificar ni borrar. También registra los ingresos, los
+intentos fallidos (sin la contraseña) y las descargas de XML y CDR.
+
+**Navegador.** Las respuestas llevan cabeceras contra incrustación y detección de tipo (y HSTS bajo HTTPS). Con
+`APP_ENV=production` la cookie de sesión solo viaja por HTTPS: sin HTTPS no se puede iniciar sesión
+(`SESSION_SECURE_COOKIE=false` lo desactiva). Falta una `Content-Security-Policy`.
 
 **Inmutabilidad real.** Un comprobante con número asignado no se puede alterar ni eliminar, ni siquiera desde el
 código (`ComprobanteInmutable`). Lo único que cambia es el resultado del envío. Lo emitido se corrige con otro comprobante.
@@ -243,7 +248,7 @@ php artisan test
 |---|---|
 | `tests/Unit/*` | Cálculo de IGV y redondeos, monto en letras |
 | `tests/Feature/FlujosTest.php` | Reglas de negocio: correlativos, reglas SUNAT, notas de crédito, PSE caído/rechazos/reintentos, aislamiento entre empresas |
-| `tests/Concurrencia/correr.sh` | Concurrencia real en MySQL (no corre con `php artisan test`): emisión en paralelo, venta con stock limitado, doble emisión y notas simultáneas |
+| `tests/Concurrencia/correr.sh` | Concurrencia real en MySQL (no corre con `php artisan test`): emisión en paralelo, venta con stock limitado, doble emisión, notas simultáneas, compras, tope del plan y corrección de rechazados |
 | `tests/Feature/AuditoriaTest.php`, `ReintentoEmisionTest.php` | Regresiones de la auditoría independiente: una prueba por cada hallazgo corregido |
 | `tests/Feature/StockTest.php` | Inventario: kardex, ventas y devoluciones, rechazo de SUNAT, venta sin stock, ajustes manuales, POS |
 | `tests/Feature/PosTest.php` | Punto de venta: cobro con vuelto, medios de pago, todo-o-nada ante errores, precios desde la base, roles, Nuevo RUS |

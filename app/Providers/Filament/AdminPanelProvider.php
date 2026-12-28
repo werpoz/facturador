@@ -3,6 +3,7 @@
 namespace App\Providers\Filament;
 
 use App\Enums\Permiso;
+use App\Filament\Auth\Login;
 use App\Filament\Pages\Tenancy\EditarEmpresa;
 use App\Filament\Pages\Tenancy\RegistrarEmpresa;
 use App\Filament\Resources\Comprobantes\ComprobanteResource;
@@ -38,7 +39,7 @@ class AdminPanelProvider extends PanelProvider
             ->id('admin')
             ->path('admin')
             ->viteTheme('resources/css/filament/admin/theme.css')
-            ->login()
+            ->login(Login::class)
             ->passwordReset()
             ->profile()
             ->emailChangeVerification()

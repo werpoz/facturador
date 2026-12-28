@@ -15,7 +15,8 @@ class EnviarComprobanteJob implements ShouldBeUnique, ShouldQueue
 
     public int $tries = 6;
 
-    public int $timeout = 60;
+    /** Above four provider calls (token, sign, send, status) and below the queue's retry_after */
+    public int $timeout = 150;
 
     /**
      * El candado de "trabajo único" solo evita encolar duplicados durante un minuto.
@@ -46,7 +47,7 @@ class EnviarComprobanteJob implements ShouldBeUnique, ShouldQueue
         }
 
         // Exclusión real entre procesos: si otro trabajador ya lo está enviando, este espera su turno.
-        $candado = Cache::lock("enviar-comprobante:{$comprobante->id}", 120);
+        $candado = Cache::lock("enviar-comprobante:{$comprobante->id}", 180);
 
         if (! $candado->get()) {
             $this->release(20);

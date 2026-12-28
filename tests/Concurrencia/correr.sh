@@ -73,6 +73,23 @@ en_paralelo tests/Concurrencia/comprar_en_paralelo.php 10
 sin_errores
 verificar compras $((PROCESOS * 10))
 
+echo "6. $PROCESOS procesos intentan pasar el tope de documentos del plan"
+reiniciar
+php tests/Concurrencia/tope_en_paralelo.php preparar
+rm -f "$TMP"/p_*.log
+pids=()
+for i in $(seq 1 "$PROCESOS"); do php tests/Concurrencia/tope_en_paralelo.php emitir "$i" > "$TMP/p_$i.log" 2>&1 & pids+=("$!"); done
+for pid in "${pids[@]}"; do wait "$pid" || true; done
+sin_errores
+php tests/Concurrencia/tope_en_paralelo.php contar || FALLAS=$((FALLAS + 1))
+
+echo "7. $PROCESOS procesos corrigen a la vez el mismo comprobante rechazado"
+reiniciar
+ID="$(php tests/Concurrencia/corregir_en_paralelo.php preparar)"
+en_paralelo tests/Concurrencia/corregir_en_paralelo.php corregir "$ID"
+sin_errores
+php tests/Concurrencia/corregir_en_paralelo.php contar "$ID" || FALLAS=$((FALLAS + 1))
+
 echo
 if [ "$FALLAS" -eq 0 ]; then echo "Concurrencia: todo correcto."; else echo "Concurrencia: $FALLAS verificación(es) fallaron."; fi
 exit "$FALLAS"

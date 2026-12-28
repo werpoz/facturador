@@ -35,6 +35,8 @@ class GuiaService
         }
 
         $emitida = DB::transaction(function () use ($guia) {
+            app(ControlPlan::class)->bloquear($guia->empresa_id); // primero: ver ControlPlan::bloquear
+
             /** @var GuiaRemision $g */
             $g = GuiaRemision::query()->lockForUpdate()->findOrFail($guia->id);
 

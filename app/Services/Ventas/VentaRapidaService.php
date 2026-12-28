@@ -13,6 +13,7 @@ use App\Models\Serie;
 use App\Models\User;
 use App\Services\Facturacion\CalculadoraTotales;
 use App\Services\Facturacion\EmisionService;
+use App\Services\Plataforma\ControlPlan;
 use Brick\Math\BigDecimal;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -118,6 +119,9 @@ class VentaRapidaService
         }
 
         return DB::transaction(function () use ($empresa, $tipo, $cliente, $serie, $items, $total, $medio, $montoRecibido, $vuelto, $usuario, $claveVenta) {
+            // Primero la suscripción (ver ControlPlan::bloquear)
+            app(ControlPlan::class)->bloquear($empresa->id);
+
             // Bloqueos de escritura AL INICIO y siempre en el mismo orden (serie, luego productos por id).
             // Sin esto, insertar los ítems toma un bloqueo de lectura sobre el producto y la serie que
             // después hay que convertir en uno de escritura (para descontar stock y asignar el número):

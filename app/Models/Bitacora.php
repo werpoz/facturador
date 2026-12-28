@@ -37,9 +37,9 @@ class Bitacora extends Model
         return $this->belongsTo(User::class);
     }
 
-    public static function registrar(string $accion, string $descripcion, ?Model $modelo = null, ?array $cambios = null, ?int $empresaId = null): self
+    public static function registrar(string $accion, string $descripcion, ?Model $modelo = null, ?array $cambios = null, ?int $empresaId = null, ?User $usuario = null): self
     {
-        $user = auth()->user();
+        $user = $usuario ?? auth()->user();
 
         $registro = new self([
             'empresa_id' => $empresaId

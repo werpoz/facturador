@@ -78,6 +78,8 @@ class EmisionService
         //  - si la base reintenta por un bloqueo, cada intento parte de datos frescos
         //    (nunca reutiliza un número de un intento anterior que se deshizo).
         $emitido = DB::transaction(function () use ($comprobante) {
+            app(ControlPlan::class)->bloquear($comprobante->empresa_id); // primero: ver ControlPlan::bloquear
+
             /** @var Comprobante $c */
             $c = Comprobante::query()->lockForUpdate()->findOrFail($comprobante->id);
 
@@ -606,6 +608,12 @@ class EmisionService
         Permisos::exigir($original->tipo_comprobante->esNota() ? Permiso::EmitirNotas : Permiso::EmitirVentas, $original->empresa);
 
         return DB::transaction(function () use ($original, $userId) {
+            // With the original locked, two clicks cannot both create a copy (and sell twice)
+            Comprobante::query()->lockForUpdate()->findOrFail($original->id);
+            if ($original->reemplazo()->exists()) {
+                throw ValidationException::withMessages(['reemplazo' => "{$original->numero} ya tiene una copia corregida."]);
+            }
+
             $copia = $original->replicate([
                 'correlativo', 'estado', 'sunat_codigo', 'sunat_mensaje', 'hash',
                 'enlace_pdf', 'enlace_xml', 'enlace_cdr', 'intentos_envio', 'enviado_at', 'clave_venta',

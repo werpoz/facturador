@@ -15,7 +15,8 @@ class EnviarGuiaJob implements ShouldBeUnique, ShouldQueue
 
     public int $tries = GuiaService::MAX_INTENTOS + 5;
 
-    public int $timeout = 60;
+    /** Above four provider calls (token, sign, send, status) and below the queue's retry_after */
+    public int $timeout = 150;
 
     public int $uniqueFor = 30;
 

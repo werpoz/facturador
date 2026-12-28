@@ -226,7 +226,13 @@ class ComprobantesTable
             ->visible(fn (Comprobante $r) => $r->estado === EstadoComprobante::Rechazado && ! $r->reemplazo()->exists()
                 && Permisos::puede($r->tipo_comprobante->esNota() ? Permiso::EmitirNotas : Permiso::EmitirVentas))
             ->action(function (Comprobante $record) {
-                $copia = app(EmisionService::class)->duplicar($record, auth()->id());
+                try {
+                    $copia = app(EmisionService::class)->duplicar($record, auth()->id());
+                } catch (ValidationException $e) {
+                    Notification::make()->danger()->title(collect($e->errors())->flatten()->first())->send();
+
+                    return null;
+                }
                 Notification::make()->success()->title('Borrador creado')->send();
 
                 return redirect(ComprobanteResource::getUrl('edit', ['record' => $copia]));

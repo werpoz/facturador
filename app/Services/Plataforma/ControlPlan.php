@@ -128,12 +128,19 @@ class ControlPlan
     }
 
     /**
-     * Call inside the issuing transaction, only when a document is about to get its number.
-     * The row lock stops two users from both taking the last document of the plan.
+     * Locks the company's subscription until the transaction ends. It must be the first statement of
+     * any transaction that issues: a plain read before it would freeze an older view of the data
+     * (REPEATABLE READ), and the documents issued meanwhile would not be counted.
      */
+    public function bloquear(int $empresaId): ?Suscripcion
+    {
+        return Suscripcion::query()->where('empresa_id', $empresaId)->lockForUpdate()->first();
+    }
+
+    /** Call inside the issuing transaction, only when a document is about to get its number. */
     public function exigirPuedeEmitir(Empresa $empresa): void
     {
-        $s = Suscripcion::query()->where('empresa_id', $empresa->id)->lockForUpdate()->first();
+        $s = $this->bloquear($empresa->id);
 
         if ($motivo = $this->suspension($empresa) ?? ($s ? $this->motivo($s) : null)) {
             throw ValidationException::withMessages(['plan' => $motivo]);

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Bitacora;
 use App\Models\Comprobante;
 use App\Services\Facturacion\Providers\GiorProvider;
 use Filament\Facades\Filament;
@@ -23,6 +24,8 @@ class DescargarCpeController extends Controller
 
         $ruta = GiorProvider::ruta($comprobante, $tipo);
         abort_unless(Storage::disk('local')->exists($ruta), 404, 'Este comprobante no tiene ese archivo.');
+
+        Bitacora::registrar('descargó', 'Descargó el '.strtoupper($tipo).' de '.$comprobante->etiquetaBitacora(), $comprobante);
 
         return Storage::disk('local')->download($ruta, basename($ruta), ['Content-Type' => 'application/xml']);
     }
