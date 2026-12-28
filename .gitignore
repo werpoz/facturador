@@ -31,3 +31,5 @@ Homestead.yaml
 Thumbs.db
 /docker/prod/app.env
 /backups
+/docker/prod/app.env*
+/backups.log

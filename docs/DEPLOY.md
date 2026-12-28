@@ -38,7 +38,19 @@ docker compose --env-file docker/prod/app.env -f compose.prod.yaml exec app \
 
 ## Si el VPS ya tiene un proxy en los puertos 80 y 443
 
-Descomenta en `app.env` el bloque `SERVER_NAME=:80`, `HTTP_PORT`, `HTTPS_PORT` y `TRUSTED_PROXIES`, y apunta tu proxy a `127.0.0.1:8080`. El proxy debe enviar `X-Forwarded-Proto: https`.
+Descomenta en `app.env` el bloque `SERVER_NAME=:80`, `HTTP_PORT`, `HTTPS_PORT` y `TRUSTED_PROXIES`, y apunta tu proxy a `127.0.0.1:8080`. El proxy tiene que reenviar el `Host` original; si no, los enlaces y los estilos salen apuntando a `127.0.0.1`. Con nginx:
+
+```nginx
+location / {
+    proxy_pass http://127.0.0.1:8080;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    client_max_body_size 13m;
+}
+```
+
+Sin `X-Forwarded-For`, todos los accesos quedan registrados con la IP de Docker. Si tu proxy corre en otro contenedor no llega a `127.0.0.1`: hay que conectarlo a la red del stack y apuntarlo a `app:80`.
 
 ## Actualizar
 
@@ -70,6 +82,8 @@ En un servidor nuevo, clona el repositorio, repón `app.env` con la **misma** `A
 docker compose --env-file docker/prod/app.env -f compose.prod.yaml build
 docker/prod/restore.sh backups/<fecha> --yes
 ```
+
+**Cuidado al volver a un respaldo viejo:** la numeración retrocede. Si después del respaldo se enviaron comprobantes a SUNAT, los próximos repetirían número. Revisa el último número emitido en cada serie antes de volver a facturar. Los envíos que estaban en cola al hacer el respaldo se vuelven a ejecutar.
 
 Reemplaza la base actual por la del respaldo. Los archivos del respaldo se copian encima; los posteriores no se borran.
 
