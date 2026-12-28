@@ -32,7 +32,7 @@ php artisan facturador:crear-admin tu@correo.com --nombre="Tu Nombre"
 ```
 
 > La **cola** debe estar corriendo (`php artisan queue:work`) para que los comprobantes se envíen al PSE.
-> `composer run dev` ya la levanta. En producción usa Supervisor o Laravel Horizon.
+> `composer run dev` ya la levanta. Para producción en un VPS con Docker, ver [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ## Qué incluye
 | Módulo | Detalle |
