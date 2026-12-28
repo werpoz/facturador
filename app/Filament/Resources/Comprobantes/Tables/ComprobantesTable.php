@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Comprobantes\Tables;
 use App\Enums\EstadoComprobante;
 use App\Enums\Permiso;
 use App\Enums\TipoComprobante;
+use App\Filament\Resources\Comprobantes\AccionesEnvio;
 use App\Filament\Resources\Comprobantes\ComprobanteResource;
 use App\Filament\Resources\GuiasRemision\GuiaRemisionResource;
 use App\Models\Comprobante;
@@ -12,7 +13,6 @@ use App\Services\Facturacion\BajaService;
 use App\Services\Facturacion\EmisionService;
 use App\Support\Permisos;
 use Filament\Actions\Action;
-use App\Filament\Resources\Comprobantes\AccionesEnvio;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
@@ -103,15 +103,26 @@ class ComprobantesTable
                     ...self::accionesArchivos(),
                     self::accionGuia(),
                     self::accionBaja(),
-                    Action::make('nota_credito')
-                        ->label('Nota')
-                        ->icon(Heroicon::OutlinedReceiptRefund)
-                        ->url(fn (Comprobante $r) => ComprobanteResource::getUrl('create', ['referencia' => $r->id]))
-                        ->visible(fn (Comprobante $r) => Permisos::puede(Permiso::EmitirNotas)
-                            && ! $r->tipo_comprobante->esNota()
-                            && in_array($r->estado, [EstadoComprobante::Aceptado, EstadoComprobante::Observado], true)),
+                    self::accionNota(TipoComprobante::NotaCredito),
+                    self::accionNota(TipoComprobante::NotaDebito),
                 ]),
             ]);
+    }
+
+    /** Credit or debit note over an accepted invoice or receipt; used in the list and the detail page. */
+    public static function accionNota(TipoComprobante $tipo): Action
+    {
+        $credito = $tipo === TipoComprobante::NotaCredito;
+
+        return Action::make($credito ? 'nota_credito' : 'nota_debito')
+            ->label($credito ? 'Nota de crédito' : 'Nota de débito')
+            ->icon($credito ? Heroicon::OutlinedReceiptRefund : Heroicon::OutlinedReceiptPercent)
+            ->color('gray')
+            ->url(fn (Comprobante $r) => ComprobanteResource::getUrl('create', ['tipo' => $tipo->value, 'referencia' => $r->id]))
+            ->visible(fn (Comprobante $r) => Permisos::puede(Permiso::EmitirNotas)
+                && ($credito || ! Permisos::soloNotasDeCredito())
+                && ! $r->tipo_comprobante->esNota()
+                && in_array($r->estado, [EstadoComprobante::Aceptado, EstadoComprobante::Observado], true));
     }
 
     /** Archivos que devuelve el PSE; solo aparecen los que existen. Se usan en el listado y en el detalle. */

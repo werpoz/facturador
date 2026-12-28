@@ -33,6 +33,16 @@ class ImprimirComprobanteController extends Controller
     {
         $comprobante->load(['empresa', 'cliente', 'items', 'referencia', 'serieRelacion.sucursal']);
 
+        return self::hoja($comprobante, $request->query('formato') === 'ticket' ? 'ticket' : 'a4', $enlaces);
+    }
+
+    /**
+     * Renders the printable sheet from the relations already set on the model, which may be unsaved.
+     *
+     * @param  array{a4: string, ticket: string}|null  $enlaces  null hides the print and format bar
+     */
+    public static function hoja(Comprobante $comprobante, string $formato, ?array $enlaces): View
+    {
         // Solo un comprobante ACEPTADO por SUNAT (y no simulado) tiene valor tributario.
         // Cualquier otro se imprime con una marca bien visible y SIN código QR ni hash,
         // para que nadie lo entregue a un cliente como si fuera válido.
@@ -44,7 +54,7 @@ class ImprimirComprobanteController extends Controller
             'advertencia' => $advertencia,
             'qrSvg' => $advertencia ? null : self::qr($comprobante),
             'letras' => NumeroALetras::convertir($comprobante->total, $comprobante->moneda->value),
-            'formato' => $request->query('formato') === 'ticket' ? 'ticket' : 'a4',
+            'formato' => $formato,
             'enlaces' => $enlaces,
         ]);
     }

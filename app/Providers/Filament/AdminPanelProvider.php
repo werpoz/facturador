@@ -64,6 +64,7 @@ class AdminPanelProvider extends PanelProvider
                 NavigationGroup::make('Clientes')->icon(Heroicon::OutlinedUsers)->collapsed(),
                 NavigationGroup::make('Compras')->icon(Heroicon::OutlinedShoppingCart)->collapsed(),
                 NavigationGroup::make('Productos/Servicios')->icon(Heroicon::OutlinedSquares2x2)->collapsed(),
+                NavigationGroup::make('Inventario')->icon(Heroicon::OutlinedArchiveBox)->collapsed(),
                 NavigationGroup::make('Comprobantes pendientes')->icon(Heroicon::OutlinedExclamationCircle)->collapsed(),
                 NavigationGroup::make('Configuración')->icon(Heroicon::OutlinedCog6Tooth)->collapsed(),
             ])
@@ -72,7 +73,7 @@ class AdminPanelProvider extends PanelProvider
                     ->group('Ventas')
                     ->sort(1)
                     ->url(fn () => ComprobanteResource::getUrl('create'))
-                    ->visible(fn () => ComprobanteResource::canCreate())
+                    ->visible(fn () => ComprobanteResource::puedeCrearVentas())
                     ->isActiveWhen(fn () => request()->routeIs(ComprobanteResource::getRouteBaseName().'.create')),
                 NavigationItem::make('Por atender')
                     ->group('Comprobantes pendientes')

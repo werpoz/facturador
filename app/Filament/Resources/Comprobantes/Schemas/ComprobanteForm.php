@@ -10,6 +10,7 @@ use App\Enums\TipoAfectacionIgv;
 use App\Enums\TipoComprobante;
 use App\Enums\UnidadMedida;
 use App\Filament\Resources\Clientes\ClienteResource;
+use App\Filament\Resources\Comprobantes\Tables\ComprobantesTable;
 use App\Models\Comprobante;
 use App\Models\Producto;
 use App\Models\Serie;
@@ -45,8 +46,9 @@ class ComprobanteForm
                     ->schema([
                         ToggleButtons::make('tipo_comprobante')
                             ->label('Tipo')
-                            ->options(fn () => collect(TipoComprobante::cases())
-                                ->filter(fn (TipoComprobante $t) => $t->esDeVenta())
+                            // Sales and notes never mix: a note is opened from the document it modifies
+                            ->options(fn (Get $get) => collect(TipoComprobante::cases())
+                                ->filter(fn (TipoComprobante $t) => $t->esDeVenta() && $t->esNota() === (bool) self::tipo($get)?->esNota())
                                 ->reject(fn (TipoComprobante $t) => $t === TipoComprobante::Factura && ! Filament::getTenant()?->permiteFacturas())
                                 ->reject(fn (TipoComprobante $t) => $t->esNota() && ! Permisos::puede(Permiso::EmitirNotas))
                                 ->reject(fn (TipoComprobante $t) => Permisos::soloNotasDeCredito() && $t !== TipoComprobante::NotaCredito)
@@ -56,9 +58,20 @@ class ComprobanteForm
                             ->required()
                             ->live()
                             ->afterStateUpdated(function (Set $set, Get $get) {
-                                $set('serie_id', self::serieDefecto(self::tipo($get)));
-                                $set('comprobante_referencia_id', null);
+                                $tipo = self::tipo($get);
+                                $ref = $tipo?->esNota() ? self::referencia($get('comprobante_referencia_id')) : null;
+
+                                // Switching between credit and debit note keeps the document being modified
+                                if ($ref) {
+                                    $datos = self::datosDesdeReferencia($ref, $tipo);
+                                    $set('serie_id', $datos['serie_id']);
+                                    $set('items', $datos['items']);
+                                } else {
+                                    $set('serie_id', self::serieDefecto($tipo));
+                                    $set('comprobante_referencia_id', null);
+                                }
                                 $set('motivo_codigo', null);
+                                $set('motivo_descripcion', null);
                             })
                             ->columnSpanFull(),
                         Select::make('serie_id')
@@ -147,14 +160,16 @@ class ComprobanteForm
                     ->schema([
                         Select::make('comprobante_referencia_id')
                             ->label('Comprobante de referencia')
-                            ->options(fn () => Comprobante::query()
-                                ->where('empresa_id', Filament::getTenant()?->id)
-                                ->whereIn('tipo_comprobante', [TipoComprobante::Factura, TipoComprobante::Boleta])
-                                ->whereIn('estado', [EstadoComprobante::Aceptado, EstadoComprobante::Observado])
-                                ->latest('fecha_emision')
-                                ->limit(200)
-                                ->get()
-                                ->mapWithKeys(fn (Comprobante $c) => [$c->id => "{$c->numero} · {$c->cliente->razon_social} · {$c->total}"]))
+                            // The list only preloads the latest ones; any accepted document can be searched
+                            ->options(fn () => self::opcionesReferencia(self::referenciables()->limit(50)))
+                            ->getSearchResultsUsing(fn (string $search) => self::opcionesReferencia(
+                                self::referenciables()->where(fn (Builder $query) => $query
+                                    ->where(fn (Builder $numero) => ComprobantesTable::buscarNumero($numero, $search))
+                                    ->orWhereHas('cliente', fn (Builder $cliente) => $cliente
+                                        ->where('razon_social', 'like', "%{$search}%")
+                                        ->orWhere('numero_documento', 'like', "{$search}%")))
+                                    ->limit(50)))
+                            ->getOptionLabelUsing(fn ($value) => self::opcionesReferencia(self::referenciables()->whereKey($value))[$value] ?? null)
                             ->searchable()
                             ->required(fn (Get $get) => self::tipo($get)?->esNota())
                             ->live()
@@ -204,11 +219,7 @@ class ComprobanteForm
                             ->schema([
                                 Select::make('producto_id')
                                     ->hiddenLabel()
-                                    ->options(fn () => Producto::query()
-                                        ->where('empresa_id', Filament::getTenant()?->id)
-                                        ->where('activo', true)
-                                        ->orderBy('descripcion')
-                                        ->pluck('descripcion', 'id'))
+                                    ->options(fn (Get $get) => self::productos($get('../../comprobante_referencia_id')))
                                     ->searchable()
                                     ->placeholder('Buscar...')
                                     ->extraFieldWrapperAttributes(['data-etiqueta' => 'Producto'])
@@ -394,11 +405,50 @@ class ComprobanteForm
         return self::simbolo($get, '../../').' '.number_format((float) $c['total'], 2);
     }
 
+    /** Accepted invoices and receipts of the current company, newest first. */
+    private static function referenciables(): Builder
+    {
+        return Comprobante::query()
+            ->with('cliente')
+            ->where('empresa_id', Filament::getTenant()?->id)
+            ->whereIn('tipo_comprobante', [TipoComprobante::Factura, TipoComprobante::Boleta])
+            ->whereIn('estado', [EstadoComprobante::Aceptado, EstadoComprobante::Observado])
+            ->latest('fecha_emision')
+            ->latest('id');
+    }
+
+    /** @return array<int, string> */
+    private static function opcionesReferencia(Builder $query): array
+    {
+        return $query->get()
+            ->mapWithKeys(fn (Comprobante $c) => [$c->id => "{$c->numero} · {$c->cliente->razon_social} · {$c->total}"])
+            ->all();
+    }
+
+    /** Active products, plus those already sold in the document a note modifies. */
+    private static function productos(mixed $referenciaId): array
+    {
+        $vendidos = self::referencia($referenciaId)?->items->pluck('producto_id')->filter() ?? collect();
+
+        return Producto::query()
+            ->where('empresa_id', Filament::getTenant()?->id)
+            ->where(fn (Builder $query) => $query->where('activo', true)->orWhereIn('id', $vendidos))
+            ->orderBy('descripcion')
+            ->pluck('descripcion', 'id')
+            ->all();
+    }
+
+    /** The referenced document, only if it belongs to the current company: the id comes from the browser. */
+    private static function referencia(mixed $id): ?Comprobante
+    {
+        return $id ? Comprobante::with('items')->where('empresa_id', Filament::getTenant()?->id)->find($id) : null;
+    }
+
     /** Al elegir el comprobante de referencia de una nota, copia cliente, moneda, serie e ítems. */
     private static function copiarReferencia(Set $set, Get $get, $id): void
     {
-        $ref = Comprobante::with('items')->find($id);
-        if (! $ref || $ref->empresa_id !== Filament::getTenant()?->id) {
+        $ref = self::referencia($id);
+        if (! $ref) {
             return;
         }
 
@@ -422,7 +472,9 @@ class ComprobanteForm
         $serieId = ($deSuSucursal->isNotEmpty() ? $deSuSucursal : $mismaLetra)->keys()->first();
 
         $items = [];
-        foreach ($ref->items as $i) {
+        // A debit note is a new charge (interest, penalty...): copying the sale would bill it twice
+        $copiar = $tipo === TipoComprobante::NotaDebito ? [] : $ref->items;
+        foreach ($copiar as $i) {
             $items['item-'.$i->id] = [
                 'producto_id' => $i->producto_id,
                 'codigo' => $i->codigo,
@@ -431,6 +483,14 @@ class ComprobanteForm
                 'cantidad' => (string) $i->cantidad,
                 'precio_unitario' => (string) $i->precio_unitario,
                 'tipo_afectacion_igv' => $i->tipo_afectacion_igv->value,
+            ];
+        }
+
+        if ($tipo === TipoComprobante::NotaDebito) {
+            $items['item-new'] = [
+                'producto_id' => null, 'codigo' => null, 'descripcion' => null, 'precio_unitario' => null,
+                'unidad_medida' => UnidadMedida::Unidad->value, 'cantidad' => '1',
+                'tipo_afectacion_igv' => TipoAfectacionIgv::Gravado->value,
             ];
         }
 

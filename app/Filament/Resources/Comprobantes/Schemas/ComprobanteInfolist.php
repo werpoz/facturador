@@ -88,7 +88,8 @@ class ComprobanteInfolist
                                 TableColumn::make('Unidad'),
                                 TableColumn::make('Cantidad'),
                                 TableColumn::make('Afectación'),
-                                TableColumn::make('P. unitario'),
+                                TableColumn::make('V. unit. (sin IGV)'),
+                                TableColumn::make('P. unit. (con IGV)'),
                                 TableColumn::make('IGV'),
                                 TableColumn::make('Total'),
                             ])
@@ -99,6 +100,7 @@ class ComprobanteInfolist
                                 TextEntry::make('tipo_afectacion_igv')->badge()
                                     ->formatStateUsing(fn ($state) => $state->getLabel())
                                     ->color(fn ($state) => $state->esGratuito() ? 'warning' : 'gray'),
+                                TextEntry::make('valor_unitario')->numeric(decimalPlaces: 2),
                                 TextEntry::make('precio_unitario')->numeric(decimalPlaces: 2),
                                 // En una línea gratuita el IGV no se cobra: se dice, en vez de mostrar un monto que no suma
                                 TextEntry::make('igv')

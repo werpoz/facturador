@@ -142,7 +142,7 @@ class StockService
         return $faltan;
     }
 
-    /** Movimiento manual: ingreso de mercadería, merma, o ajuste al conteo físico. */
+    /** Movimiento manual: ingreso, salida sin comprobante, merma, o ajuste al conteo físico. */
     public function registrarManual(Producto $producto, TipoMovimientoStock $tipo, string|int|float $cantidad, ?string $motivo = null): MovimientoStock
     {
         if (! in_array($tipo, TipoMovimientoStock::manuales(), true)) {
@@ -171,7 +171,11 @@ class StockService
             throw ValidationException::withMessages(['cantidad' => 'La cantidad debe ser mayor a cero.']);
         }
 
-        return $this->mover($producto->id, $tipo === TipoMovimientoStock::Merma ? $cantidad->negated() : $cantidad, $tipo, motivo: $motivo);
+        $sale = in_array($tipo, [TipoMovimientoStock::Salida, TipoMovimientoStock::Merma], true);
+        // Goods handed over follow the same "no selling without stock" rule as sales; losses are recorded as they happened
+        $exigir = $tipo === TipoMovimientoStock::Salida && $producto->empresa->bloquear_venta_sin_stock;
+
+        return $this->mover($producto->id, $sale ? $cantidad->negated() : $cantidad, $tipo, motivo: $motivo, exigirDisponible: $exigir);
     }
 
     /** Corrige el stock de un producto para que vuelva a ser la suma de su kardex. */

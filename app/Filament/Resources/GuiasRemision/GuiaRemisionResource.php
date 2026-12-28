@@ -31,11 +31,11 @@ class GuiaRemisionResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = null;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Ventas';
+    protected static string|UnitEnum|null $navigationGroup = 'Inventario';
 
     protected static ?string $navigationLabel = 'Guías de remisión';
 
-    protected static ?int $navigationSort = 4;
+    protected static ?int $navigationSort = 1;
 
     protected static ?string $modelLabel = 'guía de remisión';
 

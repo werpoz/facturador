@@ -10,6 +10,7 @@ use App\Filament\Concerns\AutorizaBorrado;
 use App\Filament\Concerns\EtiquetasEnEspanol;
 use App\Filament\Resources\Kardex\KardexResource;
 use App\Filament\Resources\Productos\Pages\ManageProductos;
+use App\Models\MovimientoStock;
 use App\Models\Producto;
 use App\Services\Inventario\StockService;
 use App\Support\Permisos;
@@ -35,6 +36,7 @@ use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Validation\ValidationException;
 use UnitEnum;
 
 class ProductoResource extends Resource
@@ -240,7 +242,7 @@ class ProductoResource extends Resource
             ->defaultSort('descripcion');
     }
 
-    /** Ingreso de mercadería, merma o ajuste al conteo físico. Siempre deja su línea en el kardex. */
+    /** Ingreso, salida, merma o ajuste al conteo físico. Siempre deja su línea en el kardex. */
     public static function accionStock(): Action
     {
         return Action::make('stock')
@@ -255,6 +257,7 @@ class ProductoResource extends Resource
                     ->label('¿Qué pasó?')
                     ->options([
                         TipoMovimientoStock::Ingreso->value => 'Llegó mercadería',
+                        TipoMovimientoStock::Salida->value => 'Salió mercadería (sin factura ni boleta)',
                         TipoMovimientoStock::Merma->value => 'Se perdió, dañó o venció',
                         TipoMovimientoStock::Ajuste->value => 'Conté y el stock es otro',
                     ])
@@ -264,6 +267,7 @@ class ProductoResource extends Resource
                 TextInput::make('cantidad')
                     ->label(fn ($get) => match ($get('tipo')) {
                         TipoMovimientoStock::Merma->value => 'Cantidad que se perdió',
+                        TipoMovimientoStock::Salida->value => 'Cantidad que sale',
                         TipoMovimientoStock::Ajuste->value => 'Stock real (lo que contaste)',
                         default => 'Cantidad que ingresa',
                     })
@@ -274,13 +278,23 @@ class ProductoResource extends Resource
                     ->maxLength(200),
             ])
             ->action(function (Producto $record, array $data) {
-                $mov = app(StockService::class)->registrarManual(
-                    $record, TipoMovimientoStock::from($data['tipo']), $data['cantidad'], $data['motivo'] ?? null,
-                );
+                $mov = self::registrarMovimiento($record, TipoMovimientoStock::from($data['tipo']), $data['cantidad'], $data['motivo'] ?? null);
                 Notification::make()->success()
                     ->title('Stock actualizado: quedan '.StockService::fmt($mov->stock_resultante))
                     ->send();
             });
+    }
+
+    /** Records a manual movement from a modal, showing any refusal under its quantity field. */
+    public static function registrarMovimiento(Producto $producto, TipoMovimientoStock $tipo, mixed $cantidad, ?string $motivo): MovimientoStock
+    {
+        try {
+            return app(StockService::class)->registrarManual($producto, $tipo, $cantidad, $motivo);
+        } catch (ValidationException $e) {
+            throw ValidationException::withMessages([
+                'mountedActions.0.data.cantidad' => collect($e->errors())->flatten()->first(),
+            ]);
+        }
     }
 
     public static function getPages(): array

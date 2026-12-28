@@ -3,12 +3,11 @@
 namespace App\Filament\Resources\Comprobantes\Pages;
 
 use App\Enums\EstadoComprobante;
-use App\Enums\Permiso;
+use App\Enums\TipoComprobante;
 use App\Filament\Resources\Comprobantes\AccionesEnvio;
 use App\Filament\Resources\Comprobantes\ComprobanteResource;
 use App\Filament\Resources\Comprobantes\Tables\ComprobantesTable;
 use App\Models\Comprobante;
-use App\Support\Permisos;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
 use Filament\Resources\Pages\ViewRecord;
@@ -44,14 +43,8 @@ class ViewComprobante extends ViewRecord
                 ->visible(fn (Comprobante $record) => $record->correlativo !== null),
             ComprobantesTable::accionGuia(),
             ComprobantesTable::accionBaja(),
-            Action::make('nota_credito')
-                ->label('Nota de crédito')
-                ->icon(Heroicon::OutlinedReceiptRefund)
-                ->color('gray')
-                ->url(fn (Comprobante $record) => ComprobanteResource::getUrl('create', ['referencia' => $record->id]))
-                ->visible(fn (Comprobante $record) => Permisos::puede(Permiso::EmitirNotas)
-                    && ! $record->tipo_comprobante->esNota()
-                    && in_array($record->estado, [EstadoComprobante::Aceptado, EstadoComprobante::Observado], true)),
+            ComprobantesTable::accionNota(TipoComprobante::NotaCredito),
+            ComprobantesTable::accionNota(TipoComprobante::NotaDebito),
             EditAction::make(),
         ];
     }

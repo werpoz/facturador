@@ -11,6 +11,7 @@ use App\Models\Serie;
 use App\Support\Permisos;
 use BackedEnum;
 use Closure;
+use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Facades\Filament;
@@ -20,6 +21,7 @@ use Filament\Forms\Components\Toggle;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
@@ -134,8 +136,35 @@ class SerieResource extends Resource
             ->recordActions([
                 EditAction::make(),
                 DeleteAction::make()->hidden(fn (Serie $record) => $record->tieneComprobantes()),
+                self::accionNoEliminable(),
             ])
             ->defaultSort('serie');
+    }
+
+    /** A used series cannot be deleted: say why instead of just hiding the button. */
+    private static function accionNoEliminable(): Action
+    {
+        return Action::make('noEliminable')
+            ->label('Eliminar')
+            ->icon(Heroicon::OutlinedTrash)
+            ->color('gray')
+            ->visible(fn (Serie $record) => static::canDelete($record) && $record->tieneComprobantes())
+            ->modalHeading(fn (Serie $record) => "No se puede eliminar la serie {$record->serie}")
+            ->modalDescription(function (Serie $record) {
+                $total = $record->totalDocumentos(emitidos: true);
+
+                if ($total === 0) {
+                    $borradores = $record->totalDocumentos(emitidos: false);
+
+                    return "Tiene {$borradores} ".($borradores === 1 ? 'borrador sin emitir' : 'borradores sin emitir')
+                        .'. Elimínalos y podrás borrar la serie.';
+                }
+
+                return "Tiene {$total} ".($total === 1 ? 'documento emitido' : 'documentos emitidos')
+                    .' y SUNAT exige conservar su numeración. Si ya no la vas a usar, desactívala desde "Editar".';
+            })
+            ->modalSubmitAction(false)
+            ->modalCancelActionLabel('Entendido');
     }
 
     public static function getPages(): array

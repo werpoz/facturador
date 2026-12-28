@@ -21,7 +21,8 @@ class ListComprobantes extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
-            CreateAction::make()->label('Nuevo')->icon('heroicon-o-plus-circle'),
+            CreateAction::make()->label('Nuevo')->icon('heroicon-o-plus-circle')
+                ->visible(fn () => ComprobanteResource::puedeCrearVentas()),
         ];
     }
 

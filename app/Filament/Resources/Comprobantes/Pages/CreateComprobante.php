@@ -7,9 +7,11 @@ use App\Enums\MotivoNotaCredito;
 use App\Enums\TipoComprobante;
 use App\Filament\Resources\Comprobantes\ComprobanteResource;
 use App\Filament\Resources\Comprobantes\Pages\Concerns\PreparaDatosComprobante;
+use App\Filament\Resources\Comprobantes\Pages\Concerns\PrevisualizaComprobante;
 use App\Filament\Resources\Comprobantes\Schemas\ComprobanteForm;
 use App\Models\Comprobante;
 use App\Services\Facturacion\EmisionService;
+use App\Support\Permisos;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
@@ -19,6 +21,7 @@ use Filament\Support\Icons\Heroicon;
 class CreateComprobante extends CreateRecord
 {
     use PreparaDatosComprobante;
+    use PrevisualizaComprobante;
 
     protected static string $resource = ComprobanteResource::class;
 
@@ -43,11 +46,16 @@ class CreateComprobante extends CreateRecord
         $refId = request()->query('referencia');
         $ref = $refId ? Comprobante::with('items')->where('empresa_id', $empresaId)->find($refId) : null;
 
-        if ($ref) {
-            // /comprobantes/create?referencia=ID → nota de crédito precargada
-            $motivo = MotivoNotaCredito::tryFrom((string) request()->query('motivo'));
+        $tipo = TipoComprobante::tryFrom((string) request()->query('tipo'));
 
-            $this->form->fill(ComprobanteForm::datosDesdeReferencia($ref, TipoComprobante::NotaCredito) + [
+        if ($ref) {
+            // /comprobantes/create?referencia=ID[&tipo=08] → credit (default) or debit note, preloaded
+            $nota = $tipo === TipoComprobante::NotaDebito && ! Permisos::soloNotasDeCredito()
+                ? TipoComprobante::NotaDebito : TipoComprobante::NotaCredito;
+            $motivo = $nota === TipoComprobante::NotaCredito
+                ? MotivoNotaCredito::tryFrom((string) request()->query('motivo')) : null;
+
+            $this->form->fill(ComprobanteForm::datosDesdeReferencia($ref, $nota) + [
                 'fecha_emision' => now()->toDateString(),
                 'motivo_codigo' => $motivo?->value,
                 'motivo_descripcion' => $motivo?->sustentoSugerido(),
@@ -55,8 +63,13 @@ class CreateComprobante extends CreateRecord
         } else {
             $this->form->fill();
 
-            // /comprobantes/create?tipo=01 → abre con ese tipo (accesos rápidos F, B, NC)
-            if ($tipo = TipoComprobante::tryFrom((string) request()->query('tipo'))) {
+            // A read-only company can only issue credit notes, and those start from the list
+            if (Permisos::soloNotasDeCredito()) {
+                $this->redirect(ComprobanteResource::getUrl('index'));
+            }
+
+            // /comprobantes/create?tipo=01 → abre con ese tipo (accesos rápidos F, B)
+            if ($tipo && ! $tipo->esNota()) {
                 $this->data['tipo_comprobante'] = $tipo;
                 $this->data['serie_id'] = ComprobanteForm::serieDefecto($tipo);
             }
@@ -98,6 +111,7 @@ class CreateComprobante extends CreateRecord
                 ->color('success')
                 ->action('guardarYEmitir')
                 ->keyBindings(['mod+enter']),
+            $this->vistaPreviaAction(),
             $this->getCreateFormAction()->label('Guardar borrador')->color('gray'),
             $this->getCancelFormAction(),
         ];

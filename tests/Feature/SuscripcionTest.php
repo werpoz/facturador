@@ -7,6 +7,7 @@ use App\Enums\ModalidadTraslado;
 use App\Enums\MotivoTraslado;
 use App\Enums\Permiso;
 use App\Enums\TipoComprobante;
+use App\Filament\Resources\Comprobantes\ComprobanteResource;
 use App\Filament\Resources\Comprobantes\Pages\CreateComprobante;
 use App\Filament\Resources\Series\SerieResource;
 use App\Filament\Resources\Sucursales\SucursalResource;
@@ -226,17 +227,27 @@ class SuscripcionTest extends TestCase
         $this->assertNotNull($nota->correlativo);
     }
 
-    public function test_en_solo_lectura_no_se_guarda_un_borrador_de_venta(): void
+    public function test_read_only_company_is_sent_to_the_list_to_create_its_credit_note(): void
     {
         $this->suscribir(['vence' => today()->subDay(), 'inicio' => today()->subMonth()]);
         Filament::bootCurrentPanel();
+
+        Livewire::test(CreateComprobante::class)->assertRedirect(ComprobanteResource::getUrl('index'));
+        $this->assertFalse(ComprobanteResource::puedeCrearVentas());
+    }
+
+    public function test_en_solo_lectura_no_se_guarda_un_borrador_de_venta(): void
+    {
+        $boleta = $this->issuedThenExpired();
         $serie = $this->empresa->series()->where('tipo_comprobante', TipoComprobante::Boleta)->firstOrFail();
 
-        Livewire::test(CreateComprobante::class)
-            ->fillForm(['tipo_comprobante' => TipoComprobante::Boleta, 'serie_id' => $serie->id, 'cliente_id' => $this->empresa->clientes()->value('id')])
+        // The note form is the only one still reachable: forcing a receipt series through it must not save
+        Livewire::withQueryParams(['referencia' => $boleta->id])->test(CreateComprobante::class)
+            ->set('data.tipo_comprobante', TipoComprobante::Boleta->value)
+            ->set('data.serie_id', $serie->id)
             ->call('create');
 
-        $this->assertSame(0, Comprobante::count());
+        $this->assertSame(1, Comprobante::count());
     }
 
     public function test_en_solo_lectura_se_consultan_series_sucursales_y_usuarios_sin_modificarlos(): void
@@ -251,10 +262,20 @@ class SuscripcionTest extends TestCase
 
     public function test_en_solo_lectura_no_se_crean_clientes_desde_el_comprobante(): void
     {
-        $this->suscribir(['vence' => today()->subDay(), 'inicio' => today()->subMonth()]);
+        $boleta = $this->issuedThenExpired();
+
+        Livewire::withQueryParams(['referencia' => $boleta->id])->test(CreateComprobante::class)
+            ->assertActionDoesNotExist(TestAction::make('createOption')->schemaComponent('cliente_id'));
+    }
+
+    /** A company that issued one receipt and then let its subscription expire. */
+    private function issuedThenExpired(): Comprobante
+    {
+        $subscription = $this->suscribir(['limite_documentos' => 5]);
+        $receipt = $this->emitir($this->borrador())->fresh();
+        $subscription->update(['vence' => today()->subDay()]);
         Filament::bootCurrentPanel();
 
-        Livewire::test(CreateComprobante::class)
-            ->assertActionDoesNotExist(TestAction::make('createOption')->schemaComponent('cliente_id'));
+        return $receipt;
     }
 }

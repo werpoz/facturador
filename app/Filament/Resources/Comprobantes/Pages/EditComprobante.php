@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Comprobantes\Pages;
 
 use App\Filament\Resources\Comprobantes\ComprobanteResource;
 use App\Filament\Resources\Comprobantes\Pages\Concerns\PreparaDatosComprobante;
+use App\Filament\Resources\Comprobantes\Pages\Concerns\PrevisualizaComprobante;
 use App\Services\Facturacion\EmisionService;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
@@ -13,6 +14,7 @@ use Filament\Support\Icons\Heroicon;
 class EditComprobante extends EditRecord
 {
     use PreparaDatosComprobante;
+    use PrevisualizaComprobante;
 
     protected static string $resource = ComprobanteResource::class;
 
@@ -46,6 +48,7 @@ class EditComprobante extends EditRecord
                 ->icon(Heroicon::OutlinedPaperAirplane)
                 ->color('success')
                 ->action('guardarYEmitir'),
+            $this->vistaPreviaAction(),
             $this->getSaveFormAction()->label('Guardar borrador')->color('gray'),
             $this->getCancelFormAction(),
         ];

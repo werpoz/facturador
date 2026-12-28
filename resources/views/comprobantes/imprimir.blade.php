@@ -14,11 +14,13 @@
     @include('partials.estilos-hoja')
 </head>
 <body class="{{ $formato }}">
-<div class="acciones">
-    <button onclick="window.print()">Imprimir</button>
-    <a href="{{ $enlaces['a4'] }}">Formato A4</a>
-    <a href="{{ $enlaces['ticket'] }}">Ticket 80 mm</a>
-</div>
+@if ($enlaces)
+    <div class="acciones">
+        <button onclick="window.print()">Imprimir</button>
+        <a href="{{ $enlaces['a4'] }}">Formato A4</a>
+        <a href="{{ $enlaces['ticket'] }}">Ticket 80 mm</a>
+    </div>
+@endif
 
 <div class="hoja">
     @if ($advertencia)

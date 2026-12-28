@@ -67,6 +67,15 @@ class Serie extends Model
             || GuiaRemision::query()->where('serie_id', $this->id)->exists();
     }
 
+    /** Sales documents and dispatch guides of this series: numbered ones, or drafts still without a number. */
+    public function totalDocumentos(bool $emitidos): int
+    {
+        $filtro = $emitidos ? 'whereNotNull' : 'whereNull';
+
+        return Comprobante::query()->where('serie_id', $this->id)->{$filtro}('correlativo')->count()
+            + GuiaRemision::query()->where('serie_id', $this->id)->{$filtro}('correlativo')->count();
+    }
+
     /**
      * Reserva el siguiente correlativo de forma segura (sin saltos ni duplicados)
      * aunque dos cajeros emitan al mismo tiempo. Debe llamarse dentro de una transacción.

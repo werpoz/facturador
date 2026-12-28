@@ -73,12 +73,12 @@ Cada producto puede llevar control de stock (los servicios no). **El stock es si
 | Nota de crédito por descuento, nota de débito, un borrador | No se mueve |
 | SUNAT **rechaza** el comprobante | Se revierte solo; al emitir el corregido, vuelve a salir |
 | Se **registra una compra** a un proveedor | Entra (y sale si la compra se anula) |
-| Llega mercadería, hay una merma o se hace un conteo | Movimiento manual desde *Productos → Ingresar / ajustar stock* (solo administradores) |
+| Llega mercadería, sale sin factura ni boleta, hay una merma o se hace un conteo | Movimiento manual desde *Productos → Ingresar / ajustar stock*; la salida también desde *Inventario → Kardex → Registrar salida* (solo administradores) |
 
 - **Vender sin stock:** por defecto se permite (queda en negativo y el POS avisa), para no frenar una venta real por un
   inventario desactualizado. Con *Datos de la empresa → No permitir vender sin stock* la venta se bloquea.
 - **Por reponer:** cada producto puede tener un mínimo; los agotados o bajos aparecen en el escritorio.
-- **Kardex:** *Productos/Servicios → Kardex*, con el comprobante, el motivo y el usuario de cada movimiento.
+- **Kardex:** *Inventario → Kardex*, con el comprobante, el motivo y el usuario de cada movimiento.
 - El stock se descuenta al **emitir** (el cliente ya se llevó el producto), no cuando SUNAT responde.
 
 Probado con concurrencia real en MariaDB (`tests/Concurrencia/vender_stock_en_paralelo.php`): con 100 unidades y 8 procesos
@@ -182,6 +182,8 @@ VENTA V-000001 ── Factura F001-1 (original)  ── aceptada ──► venta
 **Dónde enganchar stock y caja:** el evento `App\Events\ComprobanteAceptado` se dispara una sola vez, cuando SUNAT acepta.
 Los efectos del negocio deben colgarse de ahí (un *listener*), para que un comprobante rechazado nunca mueva el inventario.
 
+Las notas no se crean desde *Nuevo comprobante* (solo factura y boleta): se abren desde el documento que modifican, con **Nota de crédito** o **Nota de débito** en el *Listado de comprobantes* o en su detalle. La de crédito copia los ítems del documento; la de débito empieza con el detalle vacío, porque es un cargo nuevo.
+
 **Nota de crédito** (pantalla de la venta): un solo botón abre la nota con el comprobante ya copiado; ahí se elige el motivo
 (01 anulación, 04 descuento, 07 devolución por ítem, etc.) y el sustento se sugiere solo.
 
@@ -196,7 +198,7 @@ Hay **dos formas de anular** un comprobante ante SUNAT, y no son lo mismo:
 ## Diseño
 El tema visual está en `resources/css/filament/admin/theme.css` (paleta al inicio del archivo: `--qf-primario`, `--qf-acento`, etc.).
 Los elementos agregados al panel están en `resources/views/filament/hooks/`:
-- `accesos-rapidos.blade.php`: botones F / B / NC / PRO de la barra superior
+- `accesos-rapidos.blade.php`: botones F / B / PRO de la barra superior
 - `estado-conexion.blade.php`: indicador de modo (Simulado/Beta/Producción) y campana de pendientes
 - `login-aside.blade.php`: panel izquierdo del login
 

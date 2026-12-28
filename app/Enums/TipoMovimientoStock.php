@@ -13,6 +13,7 @@ enum TipoMovimientoStock: string implements HasColor, HasLabel
     case Devolucion = 'devolucion';   // el cliente devolvió (nota de crédito)
     case Ajuste = 'ajuste';           // conteo físico: se corrige al número real
     case Merma = 'merma';             // pérdida, daño, vencimiento, robo
+    case Salida = 'salida';           // mercadería que sale sin factura ni boleta
     case Reversion = 'reversion';     // SUNAT rechazó el comprobante: se deshace su movimiento
     case Compra = 'compra';           // mercadería comprada a un proveedor
     case AnulacionCompra = 'anulacion_compra'; // la compra se anuló: se retira lo que había sumado
@@ -26,6 +27,7 @@ enum TipoMovimientoStock: string implements HasColor, HasLabel
             self::Devolucion => 'Devolución de cliente',
             self::Ajuste => 'Ajuste por conteo',
             self::Merma => 'Merma o pérdida',
+            self::Salida => 'Salida de mercadería',
             self::Reversion => 'Reversión (comprobante rechazado)',
             self::Compra => 'Compra a proveedor',
             self::AnulacionCompra => 'Anulación de compra',
@@ -37,7 +39,7 @@ enum TipoMovimientoStock: string implements HasColor, HasLabel
         return match ($this) {
             self::Inicial, self::Ajuste => 'gray',
             self::Ingreso, self::Devolucion, self::Compra => 'success',
-            self::Venta => 'primary',
+            self::Venta, self::Salida => 'primary',
             self::Merma => 'danger',
             self::Reversion, self::AnulacionCompra => 'warning',
         };
@@ -46,6 +48,6 @@ enum TipoMovimientoStock: string implements HasColor, HasLabel
     /** Movimientos que una persona puede registrar a mano desde la pantalla de productos */
     public static function manuales(): array
     {
-        return [self::Ingreso, self::Ajuste, self::Merma];
+        return [self::Ingreso, self::Salida, self::Ajuste, self::Merma];
     }
 }

@@ -35,11 +35,11 @@ class KardexResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = null;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Productos/Servicios';
+    protected static string|UnitEnum|null $navigationGroup = 'Inventario';
 
     protected static ?string $navigationLabel = 'Kardex (movimientos)';
 
-    protected static ?int $navigationSort = 5;
+    protected static ?int $navigationSort = 2;
 
     protected static ?string $modelLabel = 'movimiento';
 

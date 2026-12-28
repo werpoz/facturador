@@ -17,7 +17,7 @@ class ListVentas extends ListRecords
             Action::make('nueva')
                 ->label('Nueva venta')
                 ->icon('heroicon-o-plus-circle')
-                ->visible(fn () => ComprobanteResource::canCreate())
+                ->visible(fn () => ComprobanteResource::puedeCrearVentas())
                 ->url(ComprobanteResource::getUrl('create')),
         ];
     }

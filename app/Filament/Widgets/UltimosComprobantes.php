@@ -40,6 +40,7 @@ class UltimosComprobantes extends TableWidget
                 Action::make('nuevo')
                     ->label('Nuevo comprobante')
                     ->icon('heroicon-o-plus')
+                    ->visible(fn () => ComprobanteResource::puedeCrearVentas())
                     ->url(ComprobanteResource::getUrl('create')),
             ]);
     }

@@ -64,6 +64,12 @@ class ComprobanteResource extends Resource
         return Permisos::puede(Permiso::EmitirVentas) || Permisos::soloNotasDeCredito();
     }
 
+    /** "Nuevo comprobante" only makes invoices and receipts; notes start from an issued document in the list. */
+    public static function puedeCrearVentas(): bool
+    {
+        return static::canCreate() && ! Permisos::soloNotasDeCredito();
+    }
+
     /** Solo los borradores se pueden editar o borrar: lo emitido es inmutable. */
     public static function canEdit(Model $record): bool
     {
