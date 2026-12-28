@@ -8,6 +8,7 @@ use Filament\Models\Contracts\HasName;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Empresa extends Model implements HasName
 {
@@ -175,7 +176,7 @@ class Empresa extends Model implements HasName
         return $this->hasMany(Comprobante::class);
     }
 
-    public function suscripcion(): \Illuminate\Database\Eloquent\Relations\HasOne
+    public function suscripcion(): HasOne
     {
         return $this->hasOne(Suscripcion::class);
     }

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Cotizaciones;
 
+use App\Enums\EstadoCotizacion;
 use App\Enums\Permiso;
 use App\Enums\TipoComprobante;
 use App\Filament\Concerns\EtiquetasEnEspanol;
@@ -193,7 +194,7 @@ class CotizacionResource extends Resource
                 ->label('Corregir')
                 ->icon(Heroicon::OutlinedArrowPath)
                 ->visible(fn (Cotizacion $record) => $record->comprobante_id === null
-                    && $record->estado !== \App\Enums\EstadoCotizacion::Reemplazada && self::canCreate())
+                    && $record->estado !== EstadoCotizacion::Reemplazada && self::canCreate())
                 ->url(fn (Cotizacion $record) => self::getUrl('create', ['basada' => $record->id, 'version' => 1])),
             Action::make('duplicar')
                 ->label('Duplicar')

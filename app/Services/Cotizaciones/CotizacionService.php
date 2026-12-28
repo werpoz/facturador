@@ -18,6 +18,7 @@ use App\Support\Permisos;
 use App\Support\Secuencia;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -46,7 +47,7 @@ class CotizacionService
         $sucursalId = $datos['sucursal_id'] ?? null;
         $this->exigir(! $sucursalId || $empresa->sucursales()->whereKey($sucursalId)->exists(), 'sucursal_id', 'La sucursal no existe.');
 
-        $validaHasta = \Illuminate\Support\Carbon::parse($datos['valida_hasta'] ?? today()->addDays(self::DIAS_VALIDEZ))->startOfDay();
+        $validaHasta = Carbon::parse($datos['valida_hasta'] ?? today()->addDays(self::DIAS_VALIDEZ))->startOfDay();
         $this->exigir($validaHasta->gte(today()), 'valida_hasta', 'La validez no puede ser anterior a hoy.');
 
         $lineas = $this->lineas($empresa, $items, $origen, $datos['moneda'] ?? 'PEN');

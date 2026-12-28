@@ -4,14 +4,13 @@ namespace App\Filament\Backoffice\Resources;
 
 use App\Enums\AlExceder;
 use App\Enums\EstadoComprobante;
-use App\Models\Comprobante;
-use App\Models\GuiaRemision;
-use Illuminate\Support\Collection;
-use App\Filament\Concerns\EtiquetasEnEspanol;
-use App\Filament\Concerns\SoloPlataforma;
 use App\Filament\Backoffice\Resources\Pages\ListClientesPlataforma;
 use App\Filament\Backoffice\Resources\Pages\ViewClientePlataforma;
+use App\Filament\Concerns\EtiquetasEnEspanol;
+use App\Filament\Concerns\SoloPlataforma;
+use App\Models\Comprobante;
 use App\Models\Empresa;
+use App\Models\GuiaRemision;
 use App\Models\Plan;
 use App\Services\Plataforma\ControlPlan;
 use Filament\Actions\Action;
@@ -29,6 +28,7 @@ use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
 
 /** The platform owner's view of every company: plan, usage and payments. */
 class ClientePlataformaResource extends Resource

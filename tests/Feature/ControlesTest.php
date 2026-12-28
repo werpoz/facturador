@@ -23,6 +23,7 @@ use App\Models\User;
 use App\Models\Venta;
 use App\Notifications\InvitacionUsuario;
 use App\Services\Facturacion\EmisionService;
+use App\Services\Facturacion\Gior\GiorCliente;
 use Database\Seeders\DatabaseSeeder;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -90,7 +91,7 @@ class ControlesTest extends TestCase
         $this->conectarGiorDePrueba($this->empresa);
         $this->empresa->update(['pse_entorno' => 'produccion']);
         config(['facturacion.gior.url_produccion' => 'https://pse.test']);
-        app(\App\Services\Facturacion\Gior\GiorCliente::class)->recordarToken($this->empresa->fresh(), 'jwt-prueba', 120);
+        app(GiorCliente::class)->recordarToken($this->empresa->fresh(), 'jwt-prueba', 120);
         $this->fingirGior($this->giorAceptado());
     }
 

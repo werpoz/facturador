@@ -16,6 +16,7 @@ use Database\Seeders\DatabaseSeeder;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
+use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -51,7 +52,7 @@ class CobrosTest extends TestCase
         ]);
     }
 
-    private function ficha(): \Livewire\Features\SupportTesting\Testable
+    private function ficha(): Testable
     {
         return Livewire::test(ViewClientePlataforma::class, ['record' => $this->empresa->getRouteKey()]);
     }

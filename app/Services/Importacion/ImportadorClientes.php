@@ -37,7 +37,9 @@ class ImportadorClientes extends Importador
     {
         $numero = mb_strtoupper($fila['numero_documento'] ?? '');
         $tipo = match (mb_strtoupper($fila['tipo_documento'] ?? '')) {
-            '' => match (strlen($numero)) { 8 => TipoDocumentoIdentidad::Dni, 11 => TipoDocumentoIdentidad::Ruc, default => null },
+            '' => match (strlen($numero)) {
+                8 => TipoDocumentoIdentidad::Dni, 11 => TipoDocumentoIdentidad::Ruc, default => null
+            },
             'DNI' => TipoDocumentoIdentidad::Dni,
             'RUC' => TipoDocumentoIdentidad::Ruc,
             'CE' => TipoDocumentoIdentidad::CarnetExtranjeria,

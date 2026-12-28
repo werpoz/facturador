@@ -2,9 +2,9 @@
 
 namespace App\Filament\Backoffice\Resources;
 
+use App\Filament\Backoffice\Resources\Pages\ManagePlanes;
 use App\Filament\Concerns\EtiquetasEnEspanol;
 use App\Filament\Concerns\SoloPlataforma;
-use App\Filament\Backoffice\Resources\Pages\ManagePlanes;
 use App\Models\Plan;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;

@@ -114,7 +114,7 @@ class Comprobante extends Model
     }
 
     /** The quote this document was created from, if any */
-    public function cotizacion(): \Illuminate\Database\Eloquent\Relations\HasOne
+    public function cotizacion(): HasOne
     {
         return $this->hasOne(Cotizacion::class);
     }

@@ -2,9 +2,6 @@
 
 namespace App\Filament\Pages;
 
-use Throwable;
-use Livewire\Attributes\Locked;
-use Illuminate\Support\Str;
 use App\Enums\MedioPago;
 use App\Enums\Permiso;
 use App\Enums\TipoAfectacionIgv;
@@ -23,8 +20,11 @@ use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Support\Enums\Width;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
+use Throwable;
 use UnitEnum;
 
 /**

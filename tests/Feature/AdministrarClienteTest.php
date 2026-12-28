@@ -20,6 +20,7 @@ use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
+use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -47,12 +48,12 @@ class AdministrarClienteTest extends TestCase
         ControlPlan::olvidar();
     }
 
-    private function ficha(): \Livewire\Features\SupportTesting\Testable
+    private function ficha(): Testable
     {
         return Livewire::test(ViewClientePlataforma::class, ['record' => $this->empresa->getRouteKey()]);
     }
 
-    private function vender(): \Livewire\Features\SupportTesting\Testable
+    private function vender(): Testable
     {
         $this->panel('admin');
         $producto = $this->empresa->productos()->where('codigo', 'S001')->firstOrFail();

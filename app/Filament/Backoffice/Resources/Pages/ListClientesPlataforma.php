@@ -5,7 +5,6 @@ namespace App\Filament\Backoffice\Resources\Pages;
 use App\Enums\AlExceder;
 use App\Filament\Backoffice\Resources\ClientePlataformaResource;
 use App\Filament\Pages\Tenancy\CamposEmpresa;
-use App\Models\Empresa;
 use App\Models\Plan;
 use App\Models\User;
 use App\Services\Plataforma\AltaEmpresa;

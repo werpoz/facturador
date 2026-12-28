@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 class Suscripcion extends Model
@@ -83,7 +84,7 @@ class Suscripcion extends Model
      * Payments that can be voided: any that did not extend the expiry, and of those that did only the latest,
      * so the expiry date can be restored exactly.
      */
-    public function pagosAnulables(): \Illuminate\Support\Collection
+    public function pagosAnulables(): Collection
     {
         $vigentes = $this->pagos()->whereNull('anulado_at')->latest('id')->get();
         $ultimoConMeses = $vigentes->firstWhere('meses', '>', 0)?->id;

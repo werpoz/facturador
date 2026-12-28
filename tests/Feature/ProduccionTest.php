@@ -23,8 +23,9 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Queue;
+use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -51,7 +52,7 @@ class ProduccionTest extends TestCase
         Filament::bootCurrentPanel();
     }
 
-    private function venderEnPos(): \Livewire\Features\SupportTesting\Testable
+    private function venderEnPos(): Testable
     {
         $producto = $this->empresa->productos()->where('codigo', 'S001')->firstOrFail();
 

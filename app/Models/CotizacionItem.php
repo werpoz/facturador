@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\TipoAfectacionIgv;
 use App\Enums\UnidadMedida;
 use App\Exceptions\CotizacionInmutable;
+use Brick\Math\BigDecimal;
 use Illuminate\Database\Eloquent\Model;
 
 class CotizacionItem extends Model
@@ -46,6 +47,6 @@ class CotizacionItem extends Model
             && ($productoId || $this->descripcion === $descripcion)
             && $this->unidad_medida === $unidad
             && $this->tipo_afectacion_igv === $afectacion
-            && \Brick\Math\BigDecimal::of($this->precio_unitario)->isEqualTo((string) $precio);
+            && BigDecimal::of($this->precio_unitario)->isEqualTo((string) $precio);
     }
 }
