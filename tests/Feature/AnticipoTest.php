@@ -347,4 +347,23 @@ class AnticipoTest extends TestCase
             ->mountAction('convertir')
             ->assertSchemaStateSet(['tipo_comprobante' => TipoComprobante::Factura->value, 'serie_id' => $this->serie()]);
     }
+
+    public function test_the_order_shows_its_drafts_and_leads_back_to_them(): void
+    {
+        $pedido = $this->pedido();
+        $borrador = $this->final($pedido); // no advances: converted and left as a draft
+        $editar = ComprobanteResource::getUrl('edit', ['record' => $borrador]);
+
+        Livewire::test(ViewPedido::class, ['record' => $pedido->getRouteKey()])
+            ->assertSeeInOrder(['Comprobantes', 'Comprobante final', 'F001-(borrador)'])
+            ->assertSeeHtml($editar)
+            ->assertActionVisible('continuar')
+            ->assertActionHasUrl('continuar', $editar);
+
+        $this->emitir($borrador);
+
+        Livewire::test(ViewPedido::class, ['record' => $pedido->getRouteKey()])
+            ->assertSee($borrador->fresh()->numero)
+            ->assertActionHidden('continuar');
+    }
 }

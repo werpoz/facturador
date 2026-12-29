@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Pedidos;
 
+use App\Enums\EstadoComprobante;
 use App\Enums\EstadoPedido;
 use App\Enums\Permiso;
 use App\Enums\TipoComprobante;
@@ -41,6 +42,7 @@ use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 use UnitEnum;
 
@@ -106,24 +108,27 @@ class PedidoResource extends Resource
                     ->url(fn (Pedido $record) => $record->comprobante ? ComprobanteResource::getUrl('view', ['record' => $record->comprobante]) : null),
                 TextEntry::make('observaciones')->label('Condiciones')->placeholder('—')->columnSpanFull(),
             ]),
-            Section::make('Anticipos')
-                ->visible(fn (Pedido $record) => $record->anticipos()->exists())
+            Section::make('Comprobantes')
+                ->visible(fn (Pedido $record) => self::comprobantes($record)->isNotEmpty())
                 ->columns(3)
                 ->schema([
                     TextEntry::make('adelantado')->label('Adelantado')
+                        ->visible(fn (Pedido $record) => $record->anticipos()->exists())
                         ->state(fn (Pedido $record) => self::importe($record, app(AnticipoService::class)->adelantado($record))),
                     // Once invoiced, what is owed lives on the final document
                     TextEntry::make('falta')->label('Falta cobrar')->weight('bold')->color('warning')
-                        ->visible(fn (Pedido $record) => $record->situacion() === EstadoPedido::Pendiente)
+                        ->visible(fn (Pedido $record) => $record->anticipos()->exists() && $record->situacion() === EstadoPedido::Pendiente)
                         ->state(fn (Pedido $record) => self::importe($record, BigDecimal::of($record->total)->minus(app(AnticipoService::class)->adelantado($record)))),
                     TextEntry::make('borrador')->label('En borrador (sin emitir)')
                         ->visible(fn (Pedido $record) => app(AnticipoService::class)->enBorrador($record)->isPositive())
                         ->state(fn (Pedido $record) => self::importe($record, app(AnticipoService::class)->enBorrador($record))),
-                    RepeatableEntry::make('anticipos')
+                    RepeatableEntry::make('documentos')
+                        ->state(fn (Pedido $record) => self::comprobantes($record))
                         ->hiddenLabel()
                         ->columnSpanFull()
                         ->table([
                             TableColumn::make('Fecha'),
+                            TableColumn::make('Concepto'),
                             TableColumn::make('Comprobante'),
                             TableColumn::make('Monto'),
                             TableColumn::make('Estado'),
@@ -131,8 +136,9 @@ class PedidoResource extends Resource
                         ])
                         ->schema([
                             TextEntry::make('fecha_emision')->date('d/m/Y'),
+                            TextEntry::make('concepto')->state(fn (Comprobante $record) => $record->es_anticipo ? 'Anticipo' : 'Comprobante final'),
                             TextEntry::make('numero')->weight('bold')->color('primary')
-                                ->url(fn (Comprobante $record) => ComprobanteResource::getUrl('view', ['record' => $record])),
+                                ->url(fn (Comprobante $record) => self::enlace($record)),
                             TextEntry::make('total')->money(fn (Comprobante $record) => $record->moneda->value, locale: 'es_PE'),
                             TextEntry::make('estado')->badge(),
                             TextEntry::make('imprimir')->state('Imprimir')->color('primary')
@@ -180,6 +186,13 @@ class PedidoResource extends Resource
     public static function acciones(): array
     {
         return [
+            // A document left as a draft: one click back to it
+            Action::make('continuar')
+                ->label('Continuar borrador')
+                ->icon(Heroicon::OutlinedPencilSquare)
+                ->color('warning')
+                ->visible(fn (Pedido $record) => self::canCreate() && self::borradorPendiente($record) !== null)
+                ->url(fn (Pedido $record) => ($c = self::borradorPendiente($record)) ? self::enlace($c) : null),
             Action::make('convertir')
                 ->label('Convertir a comprobante')
                 ->icon(Heroicon::OutlinedDocumentCheck)
@@ -233,6 +246,23 @@ class PedidoResource extends Resource
                     }
                 }),
         ];
+    }
+
+    /** @return Collection<int, Comprobante> the advances, then the final document */
+    private static function comprobantes(Pedido $pedido): Collection
+    {
+        return $pedido->anticipos()->get()->toBase()->push($pedido->comprobante)->filter()->values();
+    }
+
+    /** The final draft comes first: it is the step that closes the order. */
+    private static function borradorPendiente(Pedido $pedido): ?Comprobante
+    {
+        return self::comprobantes($pedido)->reverse()->first(fn (Comprobante $c) => $c->estado === EstadoComprobante::Borrador);
+    }
+
+    private static function enlace(Comprobante $c): string
+    {
+        return ComprobanteResource::getUrl($c->estado === EstadoComprobante::Borrador ? 'edit' : 'view', ['record' => $c]);
     }
 
     private static function importe(Pedido $pedido, BigDecimal $monto): string
