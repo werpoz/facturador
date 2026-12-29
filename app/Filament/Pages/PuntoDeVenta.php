@@ -3,14 +3,17 @@
 namespace App\Filament\Pages;
 
 use App\Enums\MedioPago;
+use App\Enums\Moneda;
 use App\Enums\Permiso;
 use App\Enums\TipoAfectacionIgv;
 use App\Enums\TipoComprobante;
 use App\Enums\TipoDocumentoIdentidad;
 use App\Models\Cliente;
 use App\Models\Comprobante;
+use App\Models\ComprobanteItem;
 use App\Models\Producto;
 use App\Services\Facturacion\CalculadoraTotales;
+use App\Services\Facturacion\DetraccionService;
 use App\Services\Inventario\Reservas;
 use App\Services\Inventario\StockService;
 use App\Services\Ventas\VentaRapidaService;
@@ -282,6 +285,30 @@ class PuntoDeVenta extends Page
         return $calc->calcularTotales($items);
     }
 
+    /** What the client will deposit at Banco de la Nación instead of paying here; zero when it does not apply. */
+    #[Computed]
+    public function detraccion(): string
+    {
+        $empresa = Filament::getTenant();
+        $comprobante = new Comprobante([
+            'empresa_id' => $empresa->id,
+            'tipo_comprobante' => $this->tipo,
+            'moneda' => Moneda::Soles,
+            'total' => $this->totales['total'],
+        ]);
+        $comprobante->setRelation('empresa', $empresa);
+        $items = collect($this->carrito)->values()
+            ->map(fn (array $linea) => new ComprobanteItem(['producto_id' => $linea['producto_id']]));
+
+        return app(DetraccionService::class)->calcular($comprobante, $items)['detraccion_retenido'];
+    }
+
+    #[Computed]
+    public function aCobrar(): float
+    {
+        return round((float) $this->totales['total'] - (float) $this->detraccion, 2);
+    }
+
     public function importe(array $linea): string
     {
         if (TipoAfectacionIgv::from($linea['afectacion'])->esGratuito()) {
@@ -305,14 +332,14 @@ class PuntoDeVenta extends Page
             return null;
         }
 
-        return round($this->numero($this->recibido) - (float) $this->totales['total'], 2);
+        return round($this->numero($this->recibido) - $this->aCobrar, 2);
     }
 
     /** Billetes con los que el cliente podría pagar (para tocar en vez de escribir) */
     #[Computed]
     public function billetes(): array
     {
-        $total = (float) $this->totales['total'];
+        $total = $this->aCobrar;
         if ($total <= 0) {
             return [];
         }

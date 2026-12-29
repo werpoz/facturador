@@ -180,6 +180,13 @@
                     @endforeach
                 </div>
 
+                @if ((float) $this->detraccion > 0)
+                    <div class="pos-vuelto">
+                        <span>Total S/ {{ number_format((float) $total, 2) }} · Detracción S/ {{ number_format((float) $this->detraccion, 2) }}</span>
+                        <strong>S/ {{ number_format($this->aCobrar, 2) }}</strong>
+                    </div>
+                @endif
+
                 @if ($this->medio === 'efectivo' && $hayItems)
                     <div class="pos-efectivo">
                         <div class="pos-billetes">
@@ -191,7 +198,7 @@
                         </div>
                         <label class="pos-recibido">
                             <span>Recibido</span>
-                            <input type="text" inputmode="decimal" placeholder="{{ number_format((float) $total, 2) }}" wire:model.live.debounce.400ms="recibido" />
+                            <input type="text" inputmode="decimal" placeholder="{{ number_format($this->aCobrar, 2) }}" wire:model.live.debounce.400ms="recibido" />
                         </label>
                         @if ($this->vuelto !== null)
                             <div @class(['pos-vuelto', 'pos-vuelto-falta' => $this->vuelto < 0])>
@@ -204,7 +211,7 @@
 
                 <button type="button" class="pos-btn-cobrar" wire:click="cobrar" wire:loading.attr="disabled" wire:target="cobrar"
                         @disabled(! $hayItems || $faltaRuc || ($this->vuelto !== null && $this->vuelto < 0))>
-                    <span wire:loading.remove wire:target="cobrar">Cobrar S/ {{ number_format((float) $total, 2) }}</span>
+                    <span wire:loading.remove wire:target="cobrar">Cobrar S/ {{ number_format($this->aCobrar, 2) }}</span>
                     <span wire:loading wire:target="cobrar">Registrando…</span>
                 </button>
             </footer>

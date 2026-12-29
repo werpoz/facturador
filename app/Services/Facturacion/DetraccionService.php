@@ -5,6 +5,7 @@ namespace App\Services\Facturacion;
 use App\Enums\Moneda;
 use App\Enums\TipoComprobante;
 use App\Models\Comprobante;
+use App\Models\ComprobanteItem;
 use App\Models\DetraccionCodigo;
 use App\Models\Pedido;
 use App\Models\Producto;
@@ -21,7 +22,7 @@ class DetraccionService
     /**
      * Detraction columns for a document whose totals are already set.
      *
-     * @param  Collection<int, \App\Models\ComprobanteItem>  $items
+     * @param  Collection<int, ComprobanteItem>  $items
      * @return array<string, mixed>
      */
     public function calcular(Comprobante $c, Collection $items): array
