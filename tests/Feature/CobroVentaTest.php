@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Models\Venta;
 use App\Services\Facturacion\EmisionService;
 use App\Services\Ventas\CobroService;
+use App\Services\Ventas\VentaService;
 use Database\Seeders\DatabaseSeeder;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -133,6 +134,17 @@ class CobroVentaTest extends TestCase
 
         $this->assertNotNull($pago->fresh()->anulado_at);
         $this->assertSame('100.00', (string) $venta->refresh()->saldo());
+    }
+
+    /** A payment taken while pending must stay voidable if the document is later rejected. */
+    public function test_a_collected_payment_can_be_voided_after_the_sale_stops_being_receivable(): void
+    {
+        $venta = $this->venta();
+        $this->cobrar($venta, '10');
+        $venta->principal->update(['estado' => EstadoComprobante::Rechazado]);
+        app(VentaService::class)->recalcular($venta);
+
+        Livewire::test(ViewVenta::class, ['record' => $venta->getRouteKey()])->assertActionVisible('anularPago');
     }
 
     public function test_only_an_administrator_voids_a_payment(): void

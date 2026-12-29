@@ -66,6 +66,12 @@ class Venta extends Model
         return $this->pagos->whereNull('anulado_at')->values();
     }
 
+    /** Payments recorded after the sale (not at the point of sale): these can be voided. */
+    public function cobrosVigentes(): Collection
+    {
+        return $this->pagosVigentes()->whereNotNull('fecha')->values();
+    }
+
     public function pagado(): BigDecimal
     {
         return $this->pagosVigentes()
