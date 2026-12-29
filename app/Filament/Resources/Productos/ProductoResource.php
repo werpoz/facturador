@@ -93,6 +93,7 @@ class ProductoResource extends Resource
                 ->options(UnidadMedida::class)
                 ->default(UnidadMedida::Unidad)
                 ->searchable()
+                ->live()
                 ->required(),
             TextInput::make('nombre')->label('Nombre')->maxLength(150)->columnSpanFull()
                 ->helperText('Opcional. Cómo lo llamas tú; la descripción es la que sale en el comprobante.'),
@@ -137,6 +138,8 @@ class ProductoResource extends Resource
                 ->columnSpanFull(),
 
             Section::make('Inventario')
+                // Services have no stock
+                ->visible(fn (Get $get) => ! in_array($get('unidad_medida'), [UnidadMedida::Servicio, UnidadMedida::Servicio->value], true))
                 ->columnSpanFull()
                 ->columns(3)
                 ->schema([

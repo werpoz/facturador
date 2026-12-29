@@ -22,6 +22,14 @@ class Producto extends Model
 
     protected static function booted(): void
     {
+        // A service has nothing to count, whatever the form or an import says
+        static::saving(function (Producto $p) {
+            if ($p->unidad_medida === UnidadMedida::Servicio) {
+                $p->controla_stock = false;
+                $p->stock_minimo = null;
+            }
+        });
+
         // El stock con el que nace un producto también queda en el kardex
         static::created(function (Producto $p) {
             if ($p->controla_stock && (float) $p->stock !== 0.0) {
