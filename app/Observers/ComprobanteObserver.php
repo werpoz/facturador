@@ -31,6 +31,14 @@ class ComprobanteObserver
         }
     }
 
+    /** Deleting a corrected draft hands the order back to the rejected original. */
+    public function deleting(Comprobante $comprobante): void
+    {
+        if ($comprobante->reemplaza_a_id) {
+            $comprobante->pedido?->update(['comprobante_id' => $comprobante->reemplaza_a_id]);
+        }
+    }
+
     public function deleted(Comprobante $comprobante): void
     {
         $this->ventas->alEliminar($comprobante);

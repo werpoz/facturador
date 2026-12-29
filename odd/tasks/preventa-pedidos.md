@@ -15,7 +15,7 @@ Branch: feat/preventa-pedidos · Delivery: commits on the branch, no push · Tes
 
 - T1 · S2 S5 · inline · schema, model, order service, reservation in StockService · done (e5186c6)
 - T2 · S3 S4 · inline · conversion, quote → order, invoicing price rules, rejected-document replacement · done (e5186c6)
-- T3 · S1 S2 S3 S5 · inline · menu, order screens, setting, point of sale, product list · done (UI commit)
+- T3 · S1 S2 S3 S5 · inline · menu, order screens, setting, point of sale, product list · done
 
 Risk: item 1 (new migration), item 4 (concurrent stock reservation).
 
@@ -25,3 +25,4 @@ Risk: item 1 (new migration), item 4 (concurrent stock reservation).
 - L2 (2026-12-28): "es que apartar o no el stock depende de la empresa y su configuracion asi como cuando se pide separar estock en configuracion"
 - L3 (2026-12-28): "dale me parece bien" to: Preventa group with Pedidos and Cotizaciones; order from scratch or from a quote; states pendiente, atendido, anulado; converted in full into comprobante or nota de venta; reservation does not expire.
 - L4 (2026-12-28): Evidence: 405 tests pass on SQLite; PedidoTest 16/16 on a throwaway MySQL 8.4. Tests were written after the code (no RED observed). A wider MySQL run of older test classes reported numbering failures, not compared against main. No browser check; the dev database still needs `php artisan migrate`.
+- L5 (2026-12-28): Independent verifier found 3 blockers (order conversion crashed from the screen; deleting a corrected draft lost the order; a rejected order could be sold twice). Fixed with regression tests, plus product deletion guard and point-of-sale queries: 409 pass on SQLite. Open advisories: wiping test documents reopens orders; an admin can trim an order's draft before issuing; possible MySQL deadlock (not reproduced). Native review stopped with managed_assets_outdated (needs `gentle-ai sync`).

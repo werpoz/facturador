@@ -164,7 +164,7 @@ class PedidoResource extends Resource
                         ->default(fn () => ComprobanteForm::serieDefecto(TipoComprobante::Boleta))
                         ->required(),
                 ])
-                ->action(function (Cotizacion $record, array $data, Action $action) {
+                ->action(function (Pedido $record, array $data, Action $action) {
                     try {
                         $borrador = app(PedidoService::class)->convertir($record, self::tipo($data['tipo_comprobante']), (int) $data['serie_id']);
                     } catch (ValidationException $e) {
@@ -177,7 +177,7 @@ class PedidoResource extends Resource
                 ->label('Anular pedido')
                 ->icon(Heroicon::OutlinedXCircle)
                 ->color('danger')
-                ->visible(fn (Pedido $record) => $record->convertible() && self::canCreate())
+                ->visible(fn (Pedido $record) => $record->anulable() && self::canCreate())
                 ->requiresConfirmation()
                 ->modalDescription(fn (Pedido $record) => $record->reserva_stock ? 'Se libera el stock reservado.' : 'El pedido quedará anulado.')
                 ->action(function (Pedido $record, Action $action) {

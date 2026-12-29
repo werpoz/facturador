@@ -108,7 +108,7 @@ class PedidoService
 
         DB::transaction(function () use ($pedido) {
             $p = Pedido::query()->lockForUpdate()->findOrFail($pedido->id);
-            $this->exigir($p->convertible(), 'pedido', 'Solo se anula un pedido pendiente. Si tiene un borrador, elimínalo primero.');
+            $this->exigir($p->anulable(), 'pedido', 'Solo se anula un pedido pendiente. Si tiene un borrador, elimínalo primero.');
             $p->update(['estado' => EstadoPedido::Anulado]);
         });
     }

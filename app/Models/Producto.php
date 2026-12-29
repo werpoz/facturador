@@ -96,7 +96,8 @@ class Producto extends Model
     {
         return $this->movimientos()->where('tipo', '!=', TipoMovimientoStock::Inicial)->exists()
             || ComprobanteItem::query()->where('producto_id', $this->id)->exists()
-            || CompraItem::query()->where('producto_id', $this->id)->exists();
+            || CompraItem::query()->where('producto_id', $this->id)->exists()
+            || PedidoItem::query()->where('producto_id', $this->id)->exists();
     }
 
     public function estaAgotado(): bool

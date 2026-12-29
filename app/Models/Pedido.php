@@ -114,7 +114,17 @@ class Pedido extends Model
             ? EstadoPedido::Atendido : EstadoPedido::Pendiente;
     }
 
+    /**
+     * One document per order. A rejected one is fixed from itself ("Corregir y volver a emitir"),
+     * never by converting the order again, which would sell it twice.
+     */
     public function convertible(): bool
+    {
+        return $this->estado === EstadoPedido::Pendiente && $this->comprobante_id === null;
+    }
+
+    /** A draft or a sale must go first; a rejected document does not hold the order. */
+    public function anulable(): bool
     {
         return $this->estado === EstadoPedido::Pendiente
             && ($this->comprobante_id === null || $this->comprobante->estado === EstadoComprobante::Rechazado);

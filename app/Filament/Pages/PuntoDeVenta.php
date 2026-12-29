@@ -143,8 +143,10 @@ class PuntoDeVenta extends Page
     /** What can still be sold: physical stock minus what orders have set aside. */
     public function disponible(Producto $producto): float
     {
-        $reservado = $this->reservado[$producto->id]
-            ?? app(Reservas::class)->cantidades([$producto->id])[$producto->id] ?? 0;
+        // Products on screen are already covered by one query; only the others need their own
+        $reservado = $this->productos->contains($producto->id)
+            ? ($this->reservado[$producto->id] ?? 0)
+            : (app(Reservas::class)->cantidades([$producto->id])[$producto->id] ?? 0);
 
         return (float) $producto->stock - (float) (string) $reservado;
     }

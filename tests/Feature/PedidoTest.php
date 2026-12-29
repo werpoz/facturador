@@ -150,6 +150,73 @@ class PedidoTest extends TestCase
         $this->assertSame($cotizacion->id, Pedido::query()->latest('id')->first()->cotizacion_id);
     }
 
+    public function test_la_pantalla_convierte_el_pedido_en_borrador(): void
+    {
+        $pedido = $this->pedir(1);
+        $serie = $this->empresa->series()->where('tipo_comprobante', TipoComprobante::Boleta)->where('activo', true)->firstOrFail();
+
+        foreach ([ViewPedido::class => ['record' => $pedido->id], ListPedidos::class => []] as $pagina => $parametros) {
+            $datos = ['tipo_comprobante' => TipoComprobante::Boleta->value, 'serie_id' => $serie->id];
+            $componente = Livewire::test($pagina, $parametros);
+            $pagina === ViewPedido::class
+                ? $componente->callAction('convertir', $datos)
+                : $componente->callTableAction('convertir', $pedido, $datos);
+
+            $this->assertNotNull($pedido->fresh()->comprobante_id, "No draft from {$pagina}");
+            $pedido->fresh()->comprobante->delete();
+        }
+    }
+
+    public function test_un_rechazado_no_se_puede_vender_dos_veces(): void
+    {
+        $this->configurar(reserva: true);
+        $pedido = $this->pedir(10);
+        $rechazado = $this->rechazar($this->emitir($this->convertir($pedido)));
+
+        $this->assertFalta(fn () => $this->convertir($pedido->fresh()), 'ya no se puede convertir');
+
+        // Deleting the corrected draft and correcting again keeps the order attached
+        app(EmisionService::class)->duplicar($rechazado)->delete();
+        $this->assertSame($rechazado->id, $pedido->fresh()->comprobante_id);
+        $this->emitir(app(EmisionService::class)->duplicar($rechazado->fresh()));
+
+        $this->assertSame(EstadoPedido::Atendido, $pedido->fresh()->situacion());
+        $this->assertSame(30.0, (float) $this->producto()->stock);
+        $this->salida(30);
+    }
+
+    public function test_un_pedido_rechazado_se_puede_anular(): void
+    {
+        $pedido = $this->pedir(1);
+        $this->rechazar($this->emitir($this->convertir($pedido)));
+
+        app(PedidoService::class)->anular($pedido->fresh());
+
+        $this->assertSame(EstadoPedido::Anulado, $pedido->fresh()->situacion());
+    }
+
+    public function test_un_producto_pedido_tiene_historial(): void
+    {
+        $producto = $this->empresa->productos()->create([
+            'codigo' => 'N001', 'descripcion' => 'Nuevo', 'unidad_medida' => $this->producto()->unidad_medida,
+            'precio_unitario' => 10, 'tipo_afectacion_igv' => $this->producto()->tipo_afectacion_igv,
+        ]);
+        $this->assertFalse($producto->tieneHistorial());
+
+        app(PedidoService::class)->crear($this->empresa, ['cliente_id' => $this->cliente()], [[
+            'producto_id' => $producto->id, 'descripcion' => 'Nuevo', 'cantidad' => 1, 'precio_unitario' => $producto->precioConIgv(),
+        ]]);
+
+        $this->assertTrue($producto->tieneHistorial());
+    }
+
+    private function rechazar(Comprobante $c): Comprobante
+    {
+        Comprobante::sinProteccion(fn () => $c->update(['estado' => EstadoComprobante::Rechazado]));
+
+        return $c->fresh();
+    }
+
     public function test_el_punto_de_venta_y_productos_muestran_lo_disponible(): void
     {
         $this->configurar(reserva: true);
