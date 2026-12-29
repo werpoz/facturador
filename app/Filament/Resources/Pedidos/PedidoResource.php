@@ -13,6 +13,7 @@ use App\Filament\Resources\Cotizaciones\Schemas\CotizacionForm;
 use App\Filament\Resources\Pedidos\Pages\CreatePedido;
 use App\Filament\Resources\Pedidos\Pages\ListPedidos;
 use App\Filament\Resources\Pedidos\Pages\ViewPedido;
+use App\Models\Comprobante;
 use App\Models\Pedido;
 use App\Services\Pedidos\PedidoService;
 use App\Services\Ventas\AnticipoService;
@@ -27,6 +28,7 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\ToggleButtons;
 use Filament\Infolists\Components\RepeatableEntry;
+use Filament\Infolists\Components\RepeatableEntry\TableColumn;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
@@ -117,8 +119,25 @@ class PedidoResource extends Resource
                     TextEntry::make('borrador')->label('En borrador (sin emitir)')
                         ->visible(fn (Pedido $record) => app(AnticipoService::class)->enBorrador($record)->isPositive())
                         ->state(fn (Pedido $record) => self::importe($record, app(AnticipoService::class)->enBorrador($record))),
-                    TextEntry::make('lista_anticipos')->hiddenLabel()->listWithLineBreaks()->columnSpanFull()
-                        ->state(fn (Pedido $record) => $record->anticipos->map(fn ($a) => "{$a->numero} · {$record->moneda->simbolo()} {$a->total} · {$a->estado->getLabel()}")->all()),
+                    RepeatableEntry::make('anticipos')
+                        ->hiddenLabel()
+                        ->columnSpanFull()
+                        ->table([
+                            TableColumn::make('Fecha'),
+                            TableColumn::make('Comprobante'),
+                            TableColumn::make('Monto'),
+                            TableColumn::make('Estado'),
+                            TableColumn::make('Imprimir'),
+                        ])
+                        ->schema([
+                            TextEntry::make('fecha_emision')->date('d/m/Y'),
+                            TextEntry::make('numero')->weight('bold')->color('primary')
+                                ->url(fn (Comprobante $record) => ComprobanteResource::getUrl('view', ['record' => $record])),
+                            TextEntry::make('total')->money(fn (Comprobante $record) => $record->moneda->value, locale: 'es_PE'),
+                            TextEntry::make('estado')->badge(),
+                            TextEntry::make('imprimir')->state('Imprimir')->color('primary')
+                                ->url(fn (Comprobante $record) => route('comprobantes.imprimir', $record), shouldOpenInNewTab: true),
+                        ]),
                 ]),
             Section::make('Detalle')->schema([
                 RepeatableEntry::make('items')->hiddenLabel()->columns(4)->schema([

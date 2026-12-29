@@ -6,6 +6,7 @@ use App\Enums\EstadoComprobante;
 use App\Enums\EstadoPedido;
 use App\Enums\TipoComprobante;
 use App\Enums\TipoDocumentoIdentidad;
+use App\Filament\Resources\Comprobantes\ComprobanteResource;
 use App\Filament\Resources\Pedidos\Pages\ViewPedido;
 use App\Models\Comprobante;
 use App\Models\Empresa;
@@ -318,5 +319,16 @@ class AnticipoTest extends TestCase
 
         Livewire::test(ViewPedido::class, ['record' => $pedido->getRouteKey()])
             ->assertSeeInOrder(['Adelantado', 'S/ 354.00', 'Falta cobrar', 'S/ 826.00', 'En borrador', 'S/ 100.00']);
+    }
+
+    public function test_the_order_links_to_each_advance(): void
+    {
+        $pedido = $this->pedido();
+        $anticipo = $this->anticipo($pedido, '354');
+
+        Livewire::test(ViewPedido::class, ['record' => $pedido->getRouteKey()])
+            ->assertSee($anticipo->numero)
+            ->assertSeeHtml(ComprobanteResource::getUrl('view', ['record' => $anticipo]))
+            ->assertSeeHtml(route('comprobantes.imprimir', $anticipo));
     }
 }
