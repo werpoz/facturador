@@ -20,7 +20,7 @@ Approved design (assumptions, pending the accountant): deposit rounded to whole 
 
 - T1 (S3) inline: schema, code catalogue, company account, product code. Done (445 tests green with T1).
 - T2 (S1, S4, S6, S7) inline: calculation, emission rules, instalments, receivables. Done (459 tests).
-- T3 (S5, S4) inline: provider JSON and print. Pending.
+- T3 (S5, S4) inline: provider JSON and print. Done (462 tests).
 - T4 (S2) inline: invoice form. Pending.
 
 ## Log

@@ -111,11 +111,22 @@
                 <tr><td>Anticipo {{ $a->anticipo->numero }}<br><small>ya descontado</small></td><td class="num">- {{ $s }} {{ $f($a->total) }}</td></tr>
             @endforeach
             <tr class="total"><td>TOTAL</td><td class="num">{{ $s }} {{ $f($c->total) }}</td></tr>
+            @if ($c->sujeto_detraccion)
+                <tr><td>Detracción ({{ (float) $c->detraccion_porcentaje }}%)</td><td class="num">- {{ $s }} {{ $f($c->detraccion_retenido) }}</td></tr>
+                <tr class="total"><td>NETO A PAGAR</td><td class="num">{{ $s }} {{ $f($c->netoACobrar()) }}</td></tr>
+            @endif
         </table>
     </div>
 
     <div class="letras">{{ $letras }}</div>
     @if ($c->es_anticipo)<div class="letras">PAGO ANTICIPADO</div>@endif
+    @if ($c->sujeto_detraccion)
+        <div class="letras">
+            Operación sujeta a detracción · Código {{ $c->detraccion_codigo }} · {{ (float) $c->detraccion_porcentaje }}% ·
+            Depósito: S/ {{ $f($c->detraccion_monto) }} · Cuenta Banco de la Nación: {{ $c->detraccion_cuenta }}
+            @if ($c->tipo_cambio && $c->moneda->value !== 'PEN') · Tipo de cambio: {{ $c->tipo_cambio }} @endif
+        </div>
+    @endif
     @if ($c->cronograma()->isNotEmpty())
         <table>
             <thead><tr><th>Cuota</th><th>Vence</th><th class="num">Importe</th></tr></thead>

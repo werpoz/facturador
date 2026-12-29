@@ -210,7 +210,9 @@ class GiorDocumento
             $valorVenta = BigDecimal::of($c->op_gravadas)->plus($c->op_exoneradas)->plus($c->op_inafectas)
                 ->plus($c->anticiposAplicados->reduce(fn (BigDecimal $s, $a) => $s->plus($a->valor), BigDecimal::zero()));
             $documento += [
-                'tipo_operacion' => '0101', // venta interna
+                // Catalogue 51: 0101 internal sale, 1001 subject to detraction
+                'tipo_operacion' => $c->sujeto_detraccion ? '1001' : '0101',
+                ...$this->detraccion($c),
                 'total_valor_venta' => $this->monto($valorVenta),
                 'subtotal_venta' => $this->monto(BigDecimal::of($c->total)->plus($c->total_anticipos ?? 0)),
                 ...$this->anticipos($c),
@@ -219,7 +221,7 @@ class GiorDocumento
             if ($c->forma_pago === 'Credito' && $c->fecha_vencimiento) {
                 $documento['fecha_vencimiento'] = $c->fecha_vencimiento->format('Y-m-d');
                 $documento['forma_pago_credito'] = [
-                    'monto_neto_pendiente_pago' => $this->monto($c->total),
+                    'monto_neto_pendiente_pago' => $this->monto($c->netoACobrar()),
                     'cuotas' => $c->cronograma()
                         ->map(fn (array $cuota) => ['monto' => $this->monto($cuota['monto']), 'fecha_pago' => $cuota['fecha']->format('Y-m-d')])
                         ->all(),
@@ -229,6 +231,25 @@ class GiorDocumento
 
         // Lo que no tiene valor se omite: Gior valida los campos que llegan, no los que faltan
         return array_filter($documento, fn ($v) => $v !== null && $v !== '');
+    }
+
+    /** Detraction block, in the shape of the provider's example. The amount is always in soles. */
+    private function detraccion(Comprobante $c): array
+    {
+        if (! $c->sujeto_detraccion) {
+            return [];
+        }
+
+        return [
+            'leyendas' => [['codigo' => '2006', 'descripcion' => $c->leyendas()['2006']]],
+            'detraccion' => [
+                'codigo_bien_o_servicio' => $c->detraccion_codigo,
+                'numero_cuenta_banco_nacion' => $c->detraccion_cuenta,
+                'medio_pago' => config('facturacion.detraccion_medio_pago'),
+                'monto' => $this->monto($c->detraccion_monto),
+                'tasa_o_porcentaje' => $this->monto($c->detraccion_porcentaje, 3),
+            ],
+        ];
     }
 
     /**

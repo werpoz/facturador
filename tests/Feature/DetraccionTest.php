@@ -4,11 +4,13 @@ namespace Tests\Feature;
 
 use App\Enums\TipoComprobante;
 use App\Enums\TipoDocumentoIdentidad;
+use App\Http\Controllers\ImprimirComprobanteController;
 use App\Models\Comprobante;
 use App\Models\Empresa;
 use App\Models\Producto;
 use App\Models\User;
 use App\Services\Facturacion\EmisionService;
+use App\Services\Facturacion\Gior\GiorDocumento;
 use App\Services\Pedidos\PedidoService;
 use App\Services\Ventas\AnticipoService;
 use App\Services\Ventas\CobroService;
@@ -216,5 +218,40 @@ class DetraccionTest extends TestCase
         $this->empresa->update(['cuenta_detraccion' => '11-111']);
 
         $this->assertSame(['142.00', '00-059-001280'], [$c->fresh()->detraccion_monto, $c->fresh()->detraccion_cuenta]);
+    }
+
+    public function test_the_provider_json_declares_the_detraction(): void
+    {
+        $c = $this->borrador('1180', ['forma_pago' => 'Credito']);
+        $c->cuotas()->create(['monto' => '1038', 'fecha' => today()->addMonth()]);
+        $json = app(GiorDocumento::class)->construir($this->emitir($c));
+
+        $this->assertSame('1001', $json['tipo_operacion']);
+        $this->assertSame([['codigo' => '2006', 'descripcion' => 'Operación sujeta a detracción']], $json['leyendas']);
+        $this->assertSame([
+            'codigo_bien_o_servicio' => '022', 'numero_cuenta_banco_nacion' => '00-059-001280',
+            'medio_pago' => '001', 'monto' => '142.00', 'tasa_o_porcentaje' => '12.000',
+        ], $json['detraccion']);
+        $this->assertSame('1180.00', $json['total']);
+        $this->assertSame('1038.00', $json['forma_pago_credito']['monto_neto_pendiente_pago']);
+    }
+
+    public function test_the_provider_json_of_a_plain_invoice_is_unchanged(): void
+    {
+        $json = app(GiorDocumento::class)->construir($this->emitir($this->borrador('700')));
+
+        $this->assertSame('0101', $json['tipo_operacion']);
+        $this->assertArrayNotHasKey('leyendas', $json);
+        $this->assertArrayNotHasKey('detraccion', $json);
+    }
+
+    public function test_the_print_shows_total_detraction_and_net(): void
+    {
+        $dolares = $this->emitir($this->borrador('300', ['moneda' => 'USD', 'tipo_cambio' => '3.75']));
+        $html = ImprimirComprobanteController::hoja($dolares, 'a4', null)->render();
+
+        foreach (['Operación sujeta a detracción', '00-059-001280', 'S/ 135.00', 'US$ 36.00', 'US$ 264.00', 'US$ 300.00'] as $texto) {
+            $this->assertStringContainsString($texto, $html);
+        }
     }
 }
