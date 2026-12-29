@@ -66,6 +66,7 @@ class AnticipoService
             // Locked: two advances at once cannot go past the order total
             $p = Pedido::query()->lockForUpdate()->findOrFail($pedido->id);
             $this->exigir($p->convertible(), 'pedido', "El {$p->codigo} ya no admite anticipos.");
+            $this->exigirTipo($p, $serie->tipo_comprobante);
 
             $afectaciones = $p->items->pluck('tipo_afectacion_igv')->unique();
             $this->exigir($afectaciones->count() === 1 && ! $afectaciones->first()->esGratuito(), 'pedido',
@@ -231,6 +232,20 @@ class AnticipoService
         }
 
         return [];
+    }
+
+    /** SUNAT deducts advances only on the same kind of document: the first one fixes it for the order. */
+    public function tipoObligado(Pedido $pedido): ?TipoComprobante
+    {
+        return $pedido->anticipos()->whereNotIn('estado', self::CAIDOS)->get()
+            ->first(fn (Comprobante $a) => $this->acreditado($a)->isLessThan($a->total))?->tipo_comprobante;
+    }
+
+    public function exigirTipo(Pedido $pedido, TipoComprobante $tipo): void
+    {
+        $obligado = $this->tipoObligado($pedido);
+        $this->exigir($obligado === null || $obligado === $tipo, 'tipo_comprobante',
+            "El {$pedido->codigo} tiene anticipos con {$obligado?->getLabel()}: el resto va con el mismo tipo de comprobante.");
     }
 
     /** Money invoiced as advance, or a draft of it, that has not been credited back. */

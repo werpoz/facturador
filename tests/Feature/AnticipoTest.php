@@ -331,4 +331,20 @@ class AnticipoTest extends TestCase
             ->assertSeeHtml(ComprobanteResource::getUrl('view', ['record' => $anticipo]))
             ->assertSeeHtml(route('comprobantes.imprimir', $anticipo));
     }
+
+    public function test_the_advances_fix_the_document_type_of_the_rest_of_the_order(): void
+    {
+        $pedido = $this->pedido();
+        $this->anticipo($pedido, '354');
+        $boleta = $this->serie('B001');
+
+        $this->assertStringContainsString('Factura', $this->error(fn () => app(PedidoService::class)->convertir($pedido->fresh(), TipoComprobante::Boleta, $boleta)));
+        $this->assertStringContainsString('Factura', $this->error(fn () => app(AnticipoService::class)->crear($pedido->fresh(), TipoComprobante::Boleta, $boleta, '100')));
+        $this->assertNull($pedido->fresh()->comprobante_id);
+
+        // The order screen only offers that type, already chosen
+        Livewire::test(ViewPedido::class, ['record' => $pedido->getRouteKey()])
+            ->mountAction('convertir')
+            ->assertSchemaStateSet(['tipo_comprobante' => TipoComprobante::Factura->value, 'serie_id' => $this->serie()]);
+    }
 }

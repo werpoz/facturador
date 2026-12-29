@@ -95,6 +95,7 @@ class PedidoService
         return DB::transaction(function () use ($empresa, $pedido, $serie) {
             $p = Pedido::query()->lockForUpdate()->findOrFail($pedido->id);
             $this->exigir($p->convertible(), 'pedido', "El {$p->codigo} ya no se puede convertir.");
+            app(AnticipoService::class)->exigirTipo($p, $serie->tipo_comprobante);
 
             $comprobante = $this->borrador->crear($empresa, $p->cliente_id, $p->moneda, $serie, $p->items);
             $p->update(['comprobante_id' => $comprobante->id]);

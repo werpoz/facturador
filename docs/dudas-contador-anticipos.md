@@ -33,11 +33,11 @@ Si el servicio no se presta y se devuelve el dinero, total o parcialmente, ¿qu�
 
 - Mientras tanto: la suma de los anticipos debe ser menor que el total del pedido, y la factura final cobra la diferencia.
 
-## 5. Mezcla de boletas y facturas
+## 5. Mezcla de boleta y factura (resuelto)
 
-¿Un anticipo emitido en boleta se puede descontar en una factura, o al revés?
+Confirmado el 2026-12-29: los anticipos y el comprobante final son del mismo tipo (factura o boleta) y del mismo cliente.
 
-- Mientras tanto: el anticipo y la factura final deben ser del mismo tipo.
+- El sistema lo exige al crear cada anticipo, al convertir el pedido y al emitir.
 
 ## 6. IGV en servicios
 

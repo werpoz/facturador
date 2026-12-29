@@ -247,18 +247,29 @@ class PedidoResource extends Resource
             ToggleButtons::make('tipo_comprobante')
                 ->label('Tipo')
                 ->inline()
-                ->options(fn () => [TipoComprobante::Boleta->value => TipoComprobante::Boleta->getLabel()]
-                    + (Filament::getTenant()->permiteFacturas() ? [TipoComprobante::Factura->value => TipoComprobante::Factura->getLabel()] : []))
-                ->default(TipoComprobante::Boleta->value)
+                ->options(function (Pedido $record) {
+                    $obligado = app(AnticipoService::class)->tipoObligado($record);
+                    $tipos = $obligado ? [$obligado] : [TipoComprobante::Boleta, ...(Filament::getTenant()->permiteFacturas() ? [TipoComprobante::Factura] : [])];
+
+                    return collect($tipos)->mapWithKeys(fn (TipoComprobante $t) => [$t->value => $t->getLabel()])->all();
+                })
+                ->helperText(fn (Pedido $record) => app(AnticipoService::class)->tipoObligado($record)
+                    ? 'Los anticipos del pedido usan este tipo: SUNAT pide el mismo en todos.' : null)
+                ->default(fn (Pedido $record) => self::tipoInicial($record)->value)
                 ->required()
                 ->live()
                 ->afterStateUpdated(fn (Set $set, $state) => $set('serie_id', ComprobanteForm::serieDefecto(self::tipo($state)))),
             Select::make('serie_id')
                 ->label('Serie')
                 ->options(fn (Get $get) => ComprobanteForm::series(self::tipo($get('tipo_comprobante'))))
-                ->default(fn () => ComprobanteForm::serieDefecto(TipoComprobante::Boleta))
+                ->default(fn (Pedido $record) => ComprobanteForm::serieDefecto(self::tipoInicial($record)))
                 ->required(),
         ];
+    }
+
+    private static function tipoInicial(Pedido $pedido): TipoComprobante
+    {
+        return app(AnticipoService::class)->tipoObligado($pedido) ?? TipoComprobante::Boleta;
     }
 
     private static function tipo(mixed $valor): ?TipoComprobante
