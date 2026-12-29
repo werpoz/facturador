@@ -55,6 +55,7 @@ class EmisionService
 
             app(AnticipoService::class)->sincronizar($comprobante);
             $comprobante->update($this->descontarAnticipos($comprobante, $this->calculadora->calcularTotales($items)));
+            $comprobante->update(app(DetraccionService::class)->calcular($comprobante, $comprobante->items()->get()));
             $this->ordenarCuotas($comprobante);
 
             return $comprobante->refresh();
@@ -475,14 +476,17 @@ class EmisionService
                 $errores['cuotas'] = 'Cada cuota debe tener un importe mayor a cero.';
             } elseif ($c->cuotas->contains(fn (Cuota $cuota) => ! $cuota->fecha->isAfter($c->fecha_emision))) {
                 $errores['cuotas'] = 'Cada cuota debe vencer después de la fecha de emisión.';
-            } elseif (! $suma->isEqualTo($c->total)) {
-                $errores['cuotas'] = "Las cuotas suman {$suma->toScale(2)} y el total es {$c->total}.";
+            } elseif (! $suma->isEqualTo($c->netoACobrar())) {
+                $errores['cuotas'] = $c->sujeto_detraccion
+                    ? "Las cuotas suman {$suma->toScale(2)} y el neto a pagar (total menos detracción) es {$c->netoACobrar()}."
+                    : "Las cuotas suman {$suma->toScale(2)} y el total es {$c->total}.";
             }
         }
 
         // Only when numbering it: afterwards the advances are frozen with the document
         if (! $c->correlativo && ! $tipo->esNota()) {
             $errores += app(AnticipoService::class)->errores($c);
+            $errores += app(DetraccionService::class)->errores($c);
         }
 
         // ── Ítems ──

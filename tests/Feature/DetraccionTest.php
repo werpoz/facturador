@@ -1,0 +1,220 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\TipoComprobante;
+use App\Enums\TipoDocumentoIdentidad;
+use App\Models\Comprobante;
+use App\Models\Empresa;
+use App\Models\Producto;
+use App\Models\User;
+use App\Services\Facturacion\EmisionService;
+use App\Services\Pedidos\PedidoService;
+use App\Services\Ventas\AnticipoService;
+use App\Services\Ventas\CobroService;
+use Database\Seeders\DatabaseSeeder;
+use Filament\Facades\Filament;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Validation\ValidationException;
+use Tests\TestCase;
+
+/** A service with code 022 (12%) priced at S/ 1,180.00 with IGV. */
+class DetraccionTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private Empresa $empresa;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->travelTo('2026-03-10 09:00');
+        $this->seed(DatabaseSeeder::class);
+        $this->empresa = Empresa::first();
+        $this->empresa->update(['cuenta_detraccion' => '00-059-001280']);
+        $this->actingAs(User::first());
+        Filament::setCurrentPanel('admin');
+        Filament::setTenant($this->empresa);
+        Filament::bootCurrentPanel();
+    }
+
+    private function servicio(string $codigo = '022'): Producto
+    {
+        return $this->empresa->productos()->create([
+            'descripcion' => "Servicio {$codigo}", 'unidad_medida' => 'ZZ', 'precio_unitario' => '1000',
+            'tipo_afectacion_igv' => '10', 'controla_stock' => false, 'detraccion_codigo' => $codigo,
+        ]);
+    }
+
+    private function linea(string $precio, ?Producto $producto = null): array
+    {
+        $producto ??= $this->servicio();
+
+        return [
+            'producto_id' => $producto->id, 'codigo' => null, 'descripcion' => $producto->descripcion,
+            'unidad_medida' => 'ZZ', 'cantidad' => '1', 'precio_unitario' => $precio, 'tipo_afectacion_igv' => '10',
+            'valor_unitario' => 0, 'valor_venta' => 0, 'igv' => 0, 'total' => 0,
+        ];
+    }
+
+    private function borrador(string $precio = '1180', array $datos = [], string $serie = 'F001', ?array $lineas = null): Comprobante
+    {
+        $serie = $this->empresa->series()->where('serie', $serie)->firstOrFail();
+        $tipo = $serie->tipo_comprobante === TipoComprobante::Factura ? TipoDocumentoIdentidad::Ruc : TipoDocumentoIdentidad::Dni;
+
+        $c = $this->empresa->comprobantes()->create($datos + [
+            'cliente_id' => $this->empresa->clientes()->where('tipo_documento', $tipo)->firstOrFail()->id,
+            'serie_id' => $serie->id, 'serie' => $serie->serie, 'tipo_comprobante' => $serie->tipo_comprobante,
+            'fecha_emision' => today(), 'moneda' => 'PEN', 'forma_pago' => 'Contado', 'estado' => 'borrador',
+        ]);
+        foreach ($lineas ?? [$this->linea($precio)] as $linea) {
+            $c->items()->create($linea);
+        }
+
+        return app(EmisionService::class)->recalcular($c);
+    }
+
+    private function emitir(Comprobante $c): Comprobante
+    {
+        return app(EmisionService::class)->emitir($c)->refresh();
+    }
+
+    private function error(callable $accion): string
+    {
+        try {
+            $accion();
+        } catch (ValidationException $e) {
+            return collect($e->errors())->flatten()->implode(' ');
+        }
+
+        $this->fail('Expected a validation error.');
+    }
+
+    public function test_a_service_invoice_over_700_is_detracted_and_rounded_to_whole_soles(): void
+    {
+        $c = $this->emitir($this->borrador());
+
+        $this->assertTrue($c->sujeto_detraccion);
+        $this->assertSame(['022', '00-059-001280'], [$c->detraccion_codigo, $c->detraccion_cuenta]);
+        // 12% of 1,180.00 is 141.60: the deposit has no decimals
+        $this->assertSame(['142.00', '142.00'], [$c->detraccion_monto, $c->detraccion_retenido]);
+        $this->assertSame('1038.00', $c->netoACobrar());
+    }
+
+    public function test_exactly_700_is_not_detracted(): void
+    {
+        $c = $this->borrador('700');
+
+        $this->assertFalse($c->sujeto_detraccion);
+        $this->assertSame('700.00', $c->netoACobrar());
+        $this->assertTrue($this->borrador('700.01')->sujeto_detraccion);
+    }
+
+    public function test_a_receipt_never_carries_a_detraction(): void
+    {
+        $c = $this->emitir($this->borrador('1180', ['sujeto_detraccion' => true, 'detraccion_codigo' => '022'], 'B001'));
+
+        $this->assertFalse($c->sujeto_detraccion);
+        $this->assertSame(['0.00', null], [$c->detraccion_monto, $c->detraccion_codigo]);
+    }
+
+    public function test_the_user_can_turn_it_off_with_a_reason(): void
+    {
+        $c = $this->emitir($this->borrador('1180', ['detraccion_omitida_motivo' => 'Cliente no domiciliado']));
+
+        $this->assertFalse($c->sujeto_detraccion);
+        $this->assertSame('1180.00', $c->netoACobrar());
+    }
+
+    public function test_a_dollar_invoice_is_detracted_in_soles_with_the_rate_of_the_day(): void
+    {
+        $c = $this->emitir($this->borrador('300', ['moneda' => 'USD', 'tipo_cambio' => '3.75']));
+
+        // US$ 300 = S/ 1,125.00; 12% = S/ 135; the client keeps back US$ 36.00
+        $this->assertSame(['135.00', '36.00', '264.00'], [$c->detraccion_monto, $c->detraccion_retenido, $c->netoACobrar()]);
+    }
+
+    public function test_a_dollar_invoice_without_rate_cannot_be_issued(): void
+    {
+        $c = $this->borrador('300', ['moneda' => 'USD']);
+
+        $this->assertStringContainsString('tipo de cambio', $this->error(fn () => $this->emitir($c)));
+    }
+
+    public function test_instalments_must_add_up_to_the_net_amount(): void
+    {
+        $mal = $this->borrador('1180', ['forma_pago' => 'Credito']);
+        $mal->cuotas()->create(['monto' => '1180', 'fecha' => today()->addMonth()]);
+        $this->assertStringContainsString('1038.00', $this->error(fn () => $this->emitir($mal)));
+
+        $bien = $this->borrador('1180', ['forma_pago' => 'Credito']);
+        $bien->cuotas()->create(['monto' => '1038', 'fecha' => today()->addMonth()]);
+        $this->assertNotNull($this->emitir($bien)->correlativo);
+    }
+
+    public function test_the_issuer_only_collects_the_net_amount(): void
+    {
+        $c = $this->borrador('1180', ['forma_pago' => 'Credito']);
+        $c->cuotas()->create(['monto' => '1038', 'fecha' => today()->addMonth()]);
+        $venta = $this->emitir($c)->venta;
+
+        $this->assertSame('1038.00', (string) $venta->saldo());
+        app(CobroService::class)->registrar($venta, ['fecha' => today()->toDateString(), 'monto' => '1038', 'medio' => 'efectivo']);
+
+        $venta = $venta->fresh();
+        $this->assertSame('0.00', (string) $venta->saldo());
+        $this->assertFalse($venta->newQuery()->porCobrar()->whereKey($venta->id)->exists());
+    }
+
+    public function test_a_company_without_account_cannot_issue_it(): void
+    {
+        $this->empresa->update(['cuenta_detraccion' => null]);
+
+        $this->assertStringContainsString('cuenta de detracciones', $this->error(fn () => $this->emitir($this->borrador())));
+    }
+
+    public function test_an_inactive_code_cannot_be_issued(): void
+    {
+        $c = $this->borrador('1180', [], 'F001', [$this->linea('1180', $this->servicio('999'))]);
+
+        $this->assertStringContainsString('código de detracción', $this->error(fn () => $this->emitir($c)));
+    }
+
+    public function test_two_different_codes_block_the_invoice(): void
+    {
+        $c = $this->borrador('0', [], 'F001', [$this->linea('500', $this->servicio('022')), $this->linea('500', $this->servicio('037'))]);
+
+        $this->assertStringContainsString('códigos de detracción distintos', $this->error(fn () => $this->emitir($c)));
+    }
+
+    public function test_it_cannot_be_forced_on_an_operation_of_700_or_less(): void
+    {
+        $c = $this->borrador('500', ['sujeto_detraccion' => true]);
+
+        $this->assertStringContainsString('700', $this->error(fn () => $this->emitir($c)));
+    }
+
+    public function test_advances_and_final_invoice_are_each_detracted_on_their_own_amount(): void
+    {
+        $servicio = $this->servicio();
+        $cliente = $this->empresa->clientes()->where('tipo_documento', TipoDocumentoIdentidad::Ruc)->firstOrFail();
+        $pedido = app(PedidoService::class)->crear($this->empresa, ['cliente_id' => $cliente->id], [$this->linea('1180', $servicio)]);
+        $serie = $this->empresa->series()->where('serie', 'F001')->value('id');
+
+        // 354.00 is under the threshold, but the operation it belongs to is not
+        $anticipo = $this->emitir(app(AnticipoService::class)->crear($pedido, TipoComprobante::Factura, $serie, '354'));
+        $final = $this->emitir(app(PedidoService::class)->convertir($pedido->fresh(), TipoComprobante::Factura, $serie));
+
+        $this->assertSame(['354.00', '42.00'], [$anticipo->total, $anticipo->detraccion_monto]);
+        $this->assertSame(['826.00', '99.00'], [$final->total, $final->detraccion_monto]);
+    }
+
+    public function test_the_issued_values_survive_a_change_in_the_table(): void
+    {
+        $c = $this->emitir($this->borrador());
+        \App\Models\DetraccionCodigo::query()->where('codigo', '022')->update(['porcentaje' => 4]);
+        $this->empresa->update(['cuenta_detraccion' => '11-111']);
+
+        $this->assertSame(['142.00', '00-059-001280'], [$c->fresh()->detraccion_monto, $c->fresh()->detraccion_cuenta]);
+    }
+}

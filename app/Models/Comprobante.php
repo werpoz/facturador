@@ -10,6 +10,7 @@ use App\Exceptions\ComprobanteInmutable;
 use App\Models\Concerns\RegistraBitacora;
 use App\Observers\ComprobanteObserver;
 use App\Support\NumeroALetras;
+use Brick\Math\BigDecimal;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -30,6 +31,7 @@ class Comprobante extends Model
         'sunat_codigo', 'sunat_mensaje', 'hash', 'enlace_pdf', 'enlace_xml', 'enlace_cdr',
         'intentos_envio', 'enviado_at', 'alertado_at', 'revision_at', 'simulado', 'pse_entorno', 'serie_id', 'emitido_at',
         'cliente_tipo_documento', 'cliente_numero_documento', 'cliente_razon_social', 'cliente_direccion',
+        'detraccion_porcentaje', 'detraccion_cuenta', 'detraccion_monto', 'detraccion_retenido',
     ];
 
     /**
@@ -148,8 +150,14 @@ class Comprobante extends Model
         }
 
         return $this->fecha_vencimiento
-            ? collect([['monto' => (string) $this->total, 'fecha' => $this->fecha_vencimiento]])
+            ? collect([['monto' => $this->netoACobrar(), 'fecha' => $this->fecha_vencimiento]])
             : collect();
+    }
+
+    /** What the client pays the issuer: the total minus what goes to the detraction account. */
+    public function netoACobrar(): string
+    {
+        return (string) BigDecimal::of($this->total ?? 0)->minus($this->detraccion_retenido ?? 0)->toScale(2);
     }
 
     /** The quote this document was created from, if any */
@@ -178,6 +186,8 @@ class Comprobante extends Model
         'enlace_pdf', 'enlace_xml', 'enlace_cdr', 'intentos_envio', 'enviado_at',
         'observaciones', 'user_id', 'clave_venta', 'es_anticipo', 'pedido_anticipo_id', 'total_anticipos', 'simulado', 'alertado_at', 'revision_at', 'emitido_at',
         'cliente_tipo_documento', 'cliente_numero_documento', 'cliente_razon_social', 'cliente_direccion',
+        'sujeto_detraccion', 'detraccion_omitida_motivo', 'detraccion_codigo', 'detraccion_porcentaje',
+        'detraccion_cuenta', 'detraccion_monto', 'detraccion_retenido', 'tipo_cambio',
     ];
 
     protected function casts(): array
@@ -196,6 +206,11 @@ class Comprobante extends Model
             'simulado' => 'boolean',
             'es_anticipo' => 'boolean',
             'total_anticipos' => 'decimal:2',
+            'sujeto_detraccion' => 'boolean',
+            'detraccion_porcentaje' => 'decimal:3',
+            'detraccion_monto' => 'decimal:2',
+            'detraccion_retenido' => 'decimal:2',
+            'tipo_cambio' => 'decimal:3',
             'op_gravadas' => 'decimal:2',
             'op_exoneradas' => 'decimal:2',
             'op_inafectas' => 'decimal:2',
@@ -334,6 +349,10 @@ class Comprobante extends Model
     public function leyendas(): array
     {
         $leyendas = ['1000' => NumeroALetras::convertir($this->total, $this->moneda->value)];
+
+        if ($this->sujeto_detraccion) {
+            $leyendas['2006'] = 'Operación sujeta a detracción';
+        }
 
         if ((float) $this->op_gratuitas > 0) {
             $leyendas['1002'] = 'TRANSFERENCIA GRATUITA DE UN BIEN Y/O SERVICIO PRESTADO GRATUITAMENTE';

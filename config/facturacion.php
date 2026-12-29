@@ -4,6 +4,12 @@ use App\Services\Facturacion\Providers\FakeProvider;
 use App\Services\Facturacion\Providers\GiorProvider;
 
 return [
+
+    // Detractions apply to operations above this amount in soles (exactly this amount does not)
+    'detraccion_monto_minimo' => 700,
+
+    // SUNAT catalogue 59, how the detraction is paid: 001 = deposit into account
+    'detraccion_medio_pago' => '001',
     // Tasa de IGV vigente (18% = 16% IGV + 2% IPM)
     'igv' => env('FACTURACION_IGV', '0.18'),
 

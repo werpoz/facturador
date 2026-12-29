@@ -93,7 +93,8 @@ class Venta extends Model
 
     public function saldo(): BigDecimal
     {
-        $saldo = BigDecimal::of($this->neto)->minus($this->pagado());
+        // The detraction is paid into the Banco de la Nación account, not collected with the sale
+        $saldo = BigDecimal::of($this->neto)->minus($this->pagado())->minus($this->principal?->detraccion_retenido ?? 0);
 
         return ($this->porCobrar() && $saldo->isPositive() ? $saldo : BigDecimal::zero())->toScale(2);
     }
@@ -142,7 +143,8 @@ class Venta extends Model
                 ->whereNotNull('correlativo')
                 ->whereNotIn('estado', [EstadoComprobante::Rechazado, EstadoComprobante::Anulado]))
             // Rounded: SQLite adds decimals as floating point
-            ->whereRaw('round(ventas.neto - (select coalesce(sum(monto), 0) from pagos where pagos.venta_id = ventas.id and pagos.anulado_at is null), 2) > 0');
+            ->whereRaw('round(ventas.neto - (select coalesce(sum(monto), 0) from pagos where pagos.venta_id = ventas.id and pagos.anulado_at is null)'
+                .' - (select coalesce(sum(detraccion_retenido), 0) from comprobantes where comprobantes.id = ventas.comprobante_principal_id), 2) > 0');
     }
 
     /** La factura o boleta vigente de la venta */
