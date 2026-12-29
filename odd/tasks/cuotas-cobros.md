@@ -22,3 +22,5 @@ Assumptions: collections apply to credit sales only; a mistaken payment can be v
 - L1: "ahora en ventas , falta condicion de pago y credito a coutas , que opinas tambien tengo unos xml y pdf para que te guies"
 - L2: "avanza porfavor o tienes dudas" (approves: instalments, collections and print; advance left out).
 - Engram mirror pending: saving is blocked in auto mode by a hook that changes the tool input.
+- Independent verifier: no blockers, S1-S4 met. Fixed one advisory (payment could not be voided, 588b462; 426 tests passed).
+- Open: debit note amounts are not in the schedule; no duplicate-payment guard; MySQL and browser not checked.
