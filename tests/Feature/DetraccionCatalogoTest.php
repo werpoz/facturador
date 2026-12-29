@@ -18,6 +18,7 @@ class DetraccionCatalogoTest extends TestCase
         $this->seed(DatabaseSeeder::class);
         $user = User::first();
 
+        $user->forceFill(['es_superadmin' => false])->save();
         $this->actingAs($user);
         $this->assertFalse(DetraccionCodigoResource::canViewAny());
 
