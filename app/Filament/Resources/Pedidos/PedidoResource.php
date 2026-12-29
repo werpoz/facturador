@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Pedidos;
 
+use App\Enums\EstadoPedido;
 use App\Enums\Permiso;
 use App\Enums\TipoComprobante;
 use App\Filament\Concerns\EtiquetasEnEspanol;
@@ -17,6 +18,7 @@ use App\Services\Pedidos\PedidoService;
 use App\Services\Ventas\AnticipoService;
 use App\Support\Permisos;
 use BackedEnum;
+use Brick\Math\BigDecimal;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\ViewAction;
@@ -104,8 +106,18 @@ class PedidoResource extends Resource
             ]),
             Section::make('Anticipos')
                 ->visible(fn (Pedido $record) => $record->anticipos()->exists())
+                ->columns(3)
                 ->schema([
-                    TextEntry::make('lista_anticipos')->hiddenLabel()->listWithLineBreaks()
+                    TextEntry::make('adelantado')->label('Adelantado')
+                        ->state(fn (Pedido $record) => self::importe($record, app(AnticipoService::class)->adelantado($record))),
+                    // Once invoiced, what is owed lives on the final document
+                    TextEntry::make('falta')->label('Falta cobrar')->weight('bold')->color('warning')
+                        ->visible(fn (Pedido $record) => $record->situacion() === EstadoPedido::Pendiente)
+                        ->state(fn (Pedido $record) => self::importe($record, BigDecimal::of($record->total)->minus(app(AnticipoService::class)->adelantado($record)))),
+                    TextEntry::make('borrador')->label('En borrador (sin emitir)')
+                        ->visible(fn (Pedido $record) => app(AnticipoService::class)->enBorrador($record)->isPositive())
+                        ->state(fn (Pedido $record) => self::importe($record, app(AnticipoService::class)->enBorrador($record))),
+                    TextEntry::make('lista_anticipos')->hiddenLabel()->listWithLineBreaks()->columnSpanFull()
                         ->state(fn (Pedido $record) => $record->anticipos->map(fn ($a) => "{$a->numero} · {$record->moneda->simbolo()} {$a->total} · {$a->estado->getLabel()}")->all()),
                 ]),
             Section::make('Detalle')->schema([
@@ -202,6 +214,11 @@ class PedidoResource extends Resource
                     }
                 }),
         ];
+    }
+
+    private static function importe(Pedido $pedido, BigDecimal $monto): string
+    {
+        return $pedido->moneda->simbolo().' '.number_format((float) (string) $monto, 2);
     }
 
     /** @return array<int, ToggleButtons|Select> */

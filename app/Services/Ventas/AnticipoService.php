@@ -240,6 +240,18 @@ class AnticipoService
             ->contains(fn (Comprobante $a) => $this->acreditado($a)->isLessThan($a->total));
     }
 
+    /** Money already invoiced as advances: issued, standing and net of credit notes. */
+    public function adelantado(Pedido $pedido): BigDecimal
+    {
+        return $this->comprometido($pedido, soloEmitidos: true)->toScale(2, RoundingMode::HalfUp);
+    }
+
+    /** Advance drafts, which are not money received yet. */
+    public function enBorrador(Pedido $pedido): BigDecimal
+    {
+        return $this->comprometido($pedido, soloEmitidos: false)->minus($this->adelantado($pedido))->toScale(2, RoundingMode::HalfUp);
+    }
+
     /** Advances of the order that still stand, net of their credit notes. */
     private function comprometido(Pedido $pedido, bool $soloEmitidos, ?int $excluir = null): BigDecimal
     {

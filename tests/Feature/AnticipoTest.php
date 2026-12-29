@@ -309,4 +309,14 @@ class AnticipoTest extends TestCase
 
         $this->assertNotNull($this->emitir($nota)->correlativo);
     }
+
+    public function test_the_order_shows_what_was_advanced_and_what_is_left(): void
+    {
+        $pedido = $this->pedido();
+        $this->anticipo($pedido, '354');
+        $this->borradorAnticipo($pedido, '100'); // a draft is not money received yet
+
+        Livewire::test(ViewPedido::class, ['record' => $pedido->getRouteKey()])
+            ->assertSeeInOrder(['Adelantado', 'S/ 354.00', 'Falta cobrar', 'S/ 826.00', 'En borrador', 'S/ 100.00']);
+    }
 }
