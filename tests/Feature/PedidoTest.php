@@ -9,6 +9,14 @@ use App\Enums\TipoComprobante;
 use App\Enums\TipoDocumentoIdentidad;
 use App\Enums\TipoMovimientoStock;
 use App\Exceptions\PedidoInmutable;
+use App\Filament\Pages\PuntoDeVenta;
+use App\Filament\Resources\Cotizaciones\CotizacionResource;
+use App\Filament\Resources\Cotizaciones\Pages\ViewCotizacion;
+use App\Filament\Resources\Pedidos\Pages\CreatePedido;
+use App\Filament\Resources\Pedidos\Pages\ListPedidos;
+use App\Filament\Resources\Pedidos\Pages\ViewPedido;
+use App\Filament\Resources\Pedidos\PedidoResource;
+use App\Filament\Resources\Productos\Pages\ManageProductos;
 use App\Models\Comprobante;
 use App\Models\Cotizacion;
 use App\Models\Empresa;
@@ -24,6 +32,7 @@ use Database\Seeders\DatabaseSeeder;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 class PedidoTest extends TestCase
@@ -108,6 +117,51 @@ class PedidoTest extends TestCase
         } catch (ValidationException $e) {
             $this->assertStringContainsString($mensaje, collect($e->errors())->flatten()->implode(' '));
         }
+    }
+
+    public function test_el_menu_separa_preventa_de_ventas(): void
+    {
+        $this->assertSame('Preventa', PedidoResource::getNavigationGroup());
+        $this->assertSame('Preventa', CotizacionResource::getNavigationGroup());
+        $this->get(PedidoResource::getUrl('index'))->assertOk()->assertSeeInOrder(['Preventa', 'Ventas']);
+    }
+
+    public function test_crear_un_pedido_desde_la_pantalla(): void
+    {
+        Livewire::test(CreatePedido::class)
+            ->fillForm(['cliente_id' => $this->cliente(), 'items' => [$this->linea(3)]])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $this->assertSame('3.0000', Pedido::sole()->items->sole()->cantidad);
+    }
+
+    public function test_las_pantallas_ofrecen_las_acciones(): void
+    {
+        $pedido = $this->pedir(1);
+        Livewire::test(ListPedidos::class)->assertCanSeeTableRecords([$pedido]);
+        Livewire::test(ViewPedido::class, ['record' => $pedido->id])
+            ->assertActionVisible('convertir')
+            ->callAction('anular');
+        $this->assertSame(EstadoPedido::Anulado, $pedido->fresh()->situacion());
+
+        $cotizacion = app(CotizacionService::class)->crear($this->empresa, ['cliente_id' => $this->cliente()], [$this->linea(1)]);
+        Livewire::test(ViewCotizacion::class, ['record' => $cotizacion->id])->callAction('generarPedido');
+        $this->assertSame($cotizacion->id, Pedido::query()->latest('id')->first()->cotizacion_id);
+    }
+
+    public function test_el_punto_de_venta_y_productos_muestran_lo_disponible(): void
+    {
+        $this->configurar(reserva: true);
+        $this->pedir(30);
+        $producto = $this->producto();
+
+        Livewire::test(PuntoDeVenta::class)
+            ->set('busqueda', $producto->codigo)
+            ->assertSee('Quedan 10')
+            ->call('agregar', $producto->id)
+            ->assertSet("carrito.p{$producto->id}.stock", 10.0);
+        Livewire::test(ManageProductos::class)->assertSee('30 reservado');
     }
 
     public function test_reservar_no_mueve_stock_ni_kardex(): void

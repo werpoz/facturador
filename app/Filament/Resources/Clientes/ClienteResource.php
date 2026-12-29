@@ -130,7 +130,7 @@ class ClienteResource extends Resource
             ->recordActions([
                 EditAction::make(),
                 // Un cliente con comprobantes no se puede borrar (SUNAT exige conservar el historial)
-                DeleteAction::make()->hidden(fn (Cliente $record) => $record->comprobantes_count > 0 || $record->cotizaciones()->exists()),
+                DeleteAction::make()->hidden(fn (Cliente $record) => $record->comprobantes_count > 0 || $record->cotizaciones()->exists() || $record->pedidos()->exists()),
             ])
             ->defaultSort('razon_social');
     }

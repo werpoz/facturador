@@ -61,6 +61,7 @@ class AdminPanelProvider extends PanelProvider
             ->maxContentWidth(Width::Full)
             ->breadcrumbs(false)
             ->navigationGroups([
+                NavigationGroup::make('Preventa')->icon(Heroicon::OutlinedClipboardDocumentList),
                 NavigationGroup::make('Ventas')->icon(Heroicon::OutlinedDocumentText),
                 NavigationGroup::make('Clientes')->icon(Heroicon::OutlinedUsers)->collapsed(),
                 NavigationGroup::make('Compras')->icon(Heroicon::OutlinedShoppingCart)->collapsed(),

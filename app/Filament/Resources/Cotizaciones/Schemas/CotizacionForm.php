@@ -24,13 +24,13 @@ use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 
-/** Only used to create: a saved quote is never edited. */
+/** Only used to create: a saved quote or order is never edited. Orders reuse it. */
 class CotizacionForm
 {
-    public static function configure(Schema $schema): Schema
+    public static function configure(Schema $schema, bool $pedido = false): Schema
     {
         return $schema->columns(3)->components([
-            Section::make('Cotización')
+            Section::make($pedido ? 'Pedido' : 'Cotización')
                 ->columnSpan(2)
                 ->columns(3)
                 ->schema([
@@ -45,6 +45,7 @@ class CotizacionForm
                         ->columnSpanFull(),
                     DatePicker::make('valida_hasta')
                         ->label('Válida hasta')
+                        ->visible(! $pedido)
                         ->default(fn () => today()->addDays(CotizacionService::DIAS_VALIDEZ))
                         ->minDate(today())
                         ->native(false)

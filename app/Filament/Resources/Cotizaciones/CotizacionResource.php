@@ -12,8 +12,10 @@ use App\Filament\Resources\Cotizaciones\Pages\CreateCotizacion;
 use App\Filament\Resources\Cotizaciones\Pages\ListCotizaciones;
 use App\Filament\Resources\Cotizaciones\Pages\ViewCotizacion;
 use App\Filament\Resources\Cotizaciones\Schemas\CotizacionForm;
+use App\Filament\Resources\Pedidos\PedidoResource;
 use App\Models\Cotizacion;
 use App\Services\Cotizaciones\CotizacionService;
+use App\Services\Pedidos\PedidoService;
 use App\Support\Permisos;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -48,11 +50,11 @@ class CotizacionResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = null;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Ventas';
+    protected static string|UnitEnum|null $navigationGroup = 'Preventa';
 
     protected static ?string $navigationLabel = 'Cotizaciones';
 
-    protected static ?int $navigationSort = 1;
+    protected static ?int $navigationSort = 2;
 
     protected static ?string $modelLabel = 'cotización';
 
@@ -96,7 +98,7 @@ class CotizacionResource extends Resource
                     ->url(fn (Cotizacion $record) => $record->basadaEn ? self::getUrl('view', ['record' => $record->basadaEn]) : null),
                 TextEntry::make('comprobante')->label('Convertida en')->placeholder('—')->color('primary')
                     ->state(fn (Cotizacion $record) => $record->convertidaEn())
-                    ->url(fn (Cotizacion $record) => $record->comprobante ? ComprobanteResource::getUrl('view', ['record' => $record->comprobante]) : null),
+                    ->url(fn (Cotizacion $record) => self::urlConversion($record)),
                 TextEntry::make('observaciones')->label('Condiciones')->placeholder('—')->columnSpanFull(),
             ]),
             Section::make('Detalle')->schema([
@@ -113,7 +115,7 @@ class CotizacionResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn ($query) => $query->with('comprobante'))
+            ->modifyQueryUsing(fn ($query) => $query->with(['comprobante', 'pedidoVigente']))
             ->columns([
                 TextColumn::make('fecha')->date('d/m/Y')->sortable(),
                 TextColumn::make('numero')->label('Número')->weight('bold')->searchable()
@@ -125,7 +127,7 @@ class CotizacionResource extends Resource
                 TextColumn::make('situacion')->label('Estado')->badge()->state(fn (Cotizacion $record) => $record->situacion()),
                 TextColumn::make('convertida_en')->label('Convertida en')->placeholder('—')->color('primary')
                     ->state(fn (Cotizacion $record) => $record->convertidaEn())
-                    ->url(fn (Cotizacion $record) => $record->comprobante ? ComprobanteResource::getUrl('view', ['record' => $record->comprobante]) : null),
+                    ->url(fn (Cotizacion $record) => self::urlConversion($record)),
             ])
             ->defaultSort('id', 'desc')
             ->recordActions([
@@ -190,10 +192,25 @@ class CotizacionResource extends Resource
                     }
                     $action->redirect(ComprobanteResource::getUrl('edit', ['record' => $borrador]));
                 }),
+            Action::make('generarPedido')
+                ->label('Generar pedido')
+                ->icon(Heroicon::OutlinedClipboardDocumentList)
+                ->visible(fn (Cotizacion $record) => $record->convertible() && self::canCreate())
+                ->requiresConfirmation()
+                ->modalDescription('El pedido conserva los ítems y precios cotizados.')
+                ->action(function (Cotizacion $record, Action $action) {
+                    try {
+                        $pedido = app(PedidoService::class)->desdeCotizacion($record);
+                    } catch (ValidationException $e) {
+                        Notification::make()->danger()->title('No se pudo generar el pedido')->body(collect($e->errors())->flatten()->implode(' '))->send();
+                        $action->halt();
+                    }
+                    $action->redirect(PedidoResource::getUrl('view', ['record' => $pedido]));
+                }),
             Action::make('nuevaVersion')
                 ->label('Corregir')
                 ->icon(Heroicon::OutlinedArrowPath)
-                ->visible(fn (Cotizacion $record) => $record->comprobante_id === null
+                ->visible(fn (Cotizacion $record) => $record->comprobante_id === null && $record->pedidoVigente === null
                     && $record->estado !== EstadoCotizacion::Reemplazada && self::canCreate())
                 ->url(fn (Cotizacion $record) => self::getUrl('create', ['basada' => $record->id, 'version' => 1])),
             Action::make('duplicar')
@@ -209,6 +226,15 @@ class CotizacionResource extends Resource
                 ->requiresConfirmation()
                 ->action(fn (Cotizacion $record) => app(CotizacionService::class)->rechazar($record)),
         ];
+    }
+
+    private static function urlConversion(Cotizacion $record): ?string
+    {
+        return match (true) {
+            $record->comprobante !== null => ComprobanteResource::getUrl('view', ['record' => $record->comprobante]),
+            $record->pedidoVigente !== null => PedidoResource::getUrl('view', ['record' => $record->pedidoVigente]),
+            default => null,
+        };
     }
 
     private static function tipo(mixed $valor): ?TipoComprobante

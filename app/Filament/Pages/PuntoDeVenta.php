@@ -11,10 +11,12 @@ use App\Models\Cliente;
 use App\Models\Comprobante;
 use App\Models\Producto;
 use App\Services\Facturacion\CalculadoraTotales;
+use App\Services\Inventario\Reservas;
 use App\Services\Inventario\StockService;
 use App\Services\Ventas\VentaRapidaService;
 use App\Support\Permisos;
 use BackedEnum;
+use Brick\Math\BigDecimal;
 use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
@@ -131,6 +133,22 @@ class PuntoDeVenta extends Page
         return Producto::query()->where('empresa_id', Filament::getTenant()->id)->where('activo', true);
     }
 
+    /** @return array<int, BigDecimal> units set aside by orders, for the products on screen */
+    #[Computed]
+    public function reservado(): array
+    {
+        return app(Reservas::class)->cantidades($this->productos->modelKeys());
+    }
+
+    /** What can still be sold: physical stock minus what orders have set aside. */
+    public function disponible(Producto $producto): float
+    {
+        $reservado = $this->reservado[$producto->id]
+            ?? app(Reservas::class)->cantidades([$producto->id])[$producto->id] ?? 0;
+
+        return (float) $producto->stock - (float) (string) $reservado;
+    }
+
     public function agregar(int $productoId): void
     {
         $producto = $this->catalogo()->find($productoId);
@@ -146,13 +164,13 @@ class PuntoDeVenta extends Page
             return;
         }
 
-        if (! $this->hayStockPara($producto->controla_stock ? (float) $producto->stock : null, 1, $producto->descripcion)) {
+        if (! $this->hayStockPara($producto->controla_stock ? $this->disponible($producto) : null, 1, $producto->descripcion)) {
             return;
         }
 
         $this->carrito[$clave] = [
             // null = no lleva control de stock (servicios)
-            'stock' => $producto->controla_stock ? (float) $producto->stock : null,
+            'stock' => $producto->controla_stock ? $this->disponible($producto) : null,
             'producto_id' => $producto->id,
             'descripcion' => $producto->descripcion,
             'precio' => number_format((float) $producto->precioConIgv(), 2, '.', ''),
@@ -489,7 +507,7 @@ class PuntoDeVenta extends Page
         foreach ($this->carrito as $clave => $linea) {
             if ($p = $this->catalogo()->find($linea['producto_id'])) {
                 $this->carrito[$clave]['precio'] = number_format((float) $p->precioConIgv(), 2, '.', '');
-                $this->carrito[$clave]['stock'] = $p->controla_stock ? (float) $p->stock : null;
+                $this->carrito[$clave]['stock'] = $p->controla_stock ? $this->disponible($p) : null;
             }
         }
         unset($this->totales);

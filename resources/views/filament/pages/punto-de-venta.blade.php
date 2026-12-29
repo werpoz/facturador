@@ -27,7 +27,8 @@
                 @forelse ($this->productos as $producto)
                     @php
                         $enCarrito = $this->carrito['p'.$producto->id]['cantidad'] ?? null;
-                        $agotado = $producto->estaAgotado();
+                        $disponible = $producto->controla_stock ? $this->disponible($producto) : 0;
+                        $agotado = $producto->controla_stock && $disponible <= 0;
                     @endphp
                     <button type="button" wire:key="prod-{{ $producto->id }}" wire:click="agregar({{ $producto->id }})"
                             @class(['pos-producto', 'pos-producto-activo' => $enCarrito, 'pos-producto-agotado' => $agotado])
@@ -37,8 +38,8 @@
                         <span class="pos-producto-pie">
                             <span class="pos-producto-precio">S/ {{ number_format((float) $producto->precioConIgv(), 2) }}</span>
                             @if ($producto->controla_stock)
-                                <span @class(['pos-producto-stock', 'agotado' => $agotado, 'bajo' => ! $agotado && $producto->stockBajo()])>
-                                    {{ $agotado ? 'Agotado' : 'Quedan '.\App\Services\Inventario\StockService::fmt($producto->stock) }}
+                                <span @class(['pos-producto-stock', 'agotado' => $agotado, 'bajo' => ! $agotado && $producto->stock_minimo !== null && $disponible <= (float) $producto->stock_minimo])>
+                                    {{ $agotado ? 'Agotado' : 'Quedan '.\App\Services\Inventario\StockService::fmt($disponible) }}
                                 </span>
                             @elseif ($producto->codigo)
                                 <span class="pos-producto-codigo">{{ $producto->codigo }}</span>

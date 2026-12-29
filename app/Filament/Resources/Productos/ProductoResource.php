@@ -12,6 +12,7 @@ use App\Filament\Resources\Kardex\KardexResource;
 use App\Filament\Resources\Productos\Pages\ManageProductos;
 use App\Models\MovimientoStock;
 use App\Models\Producto;
+use App\Services\Inventario\Reservas;
 use App\Services\Inventario\StockService;
 use App\Support\Permisos;
 use BackedEnum;
@@ -182,6 +183,9 @@ class ProductoResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn (Builder $query) => $query->addSelect(['reservado' => Reservas::lineas()
+                ->whereColumn('pedido_items.producto_id', 'productos.id')
+                ->selectRaw('sum(pedido_items.cantidad)')]))
             ->columns([
                 TextColumn::make('codigo')->label('Código')->searchable()->toggleable()->visibleFrom('md'),
                 TextColumn::make('codigo_barras')->label('Cód. barras')->searchable()->toggleable(isToggledHiddenByDefault: true)->visibleFrom('md'),
@@ -213,6 +217,7 @@ class ProductoResource extends Resource
                         default => 'success',
                     })
                     ->tooltip(fn (Producto $record) => $record->stockBajo() && ! $record->estaAgotado() ? 'Por debajo del mínimo ('.StockService::fmt($record->stock_minimo).')' : null)
+                    ->description(fn (Producto $record) => $record->reservado > 0 ? StockService::fmt($record->reservado).' reservado' : null)
                     ->placeholder('—'),
                 IconColumn::make('activo')->boolean()->visibleFrom('md'),
             ])

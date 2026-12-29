@@ -13,9 +13,9 @@ Branch: feat/preventa-pedidos · Delivery: commits on the branch, no push · Tes
 
 ## Tasks
 
-- T1 · S2 S5 · inline · schema, model, order service, reservation in StockService · pending
-- T2 · S3 S4 · inline · conversion, quote → order, invoicing price rules, rejected-document replacement · pending
-- T3 · S1 S2 S3 S5 · inline · menu, order screens, setting, point of sale, product list · pending
+- T1 · S2 S5 · inline · schema, model, order service, reservation in StockService · done (e5186c6)
+- T2 · S3 S4 · inline · conversion, quote → order, invoicing price rules, rejected-document replacement · done (e5186c6)
+- T3 · S1 S2 S3 S5 · inline · menu, order screens, setting, point of sale, product list · done (UI commit)
 
 Risk: item 1 (new migration), item 4 (concurrent stock reservation).
 
@@ -24,3 +24,4 @@ Risk: item 1 (new migration), item 4 (concurrent stock reservation).
 - L1: "atualmente existe , cotizaciones y me pidieron separar ventas y de preventa aunque para mi deb eria ir en venta" + "preventa: Pedidos, Cotizaciones"
 - L2 (2026-12-28): "es que apartar o no el stock depende de la empresa y su configuracion asi como cuando se pide separar estock en configuracion"
 - L3 (2026-12-28): "dale me parece bien" to: Preventa group with Pedidos and Cotizaciones; order from scratch or from a quote; states pendiente, atendido, anulado; converted in full into comprobante or nota de venta; reservation does not expire.
+- L4 (2026-12-28): Evidence: 405 tests pass on SQLite; PedidoTest 16/16 on a throwaway MySQL 8.4. Tests were written after the code (no RED observed). A wider MySQL run of older test classes reported numbering failures, not compared against main. No browser check; the dev database still needs `php artisan migrate`.

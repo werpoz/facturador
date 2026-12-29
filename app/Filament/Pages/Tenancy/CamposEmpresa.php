@@ -48,6 +48,10 @@ class CamposEmpresa
                     ->label('No permitir vender sin stock')
                     ->helperText('Apagado: se puede vender aunque el sistema marque cero (el stock queda en negativo y te avisa). Encendido: la venta se bloquea.')
                     ->columnSpanFull(),
+                Toggle::make('reservar_stock_pedidos')
+                    ->label('Reservar stock en pedidos')
+                    ->helperText('Apagado: un pedido no toca el stock. Encendido: aparta las cantidades hasta que se facture o se anule. Vale para los pedidos nuevos.')
+                    ->columnSpanFull(),
                 FileUpload::make('logo')->image()->acceptedFileTypes(['image/png', 'image/jpeg', 'image/webp'])->disk('public')->directory('logos')->maxSize(1024)->columnSpanFull(),
             ]);
     }

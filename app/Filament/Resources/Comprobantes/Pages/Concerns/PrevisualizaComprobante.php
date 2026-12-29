@@ -45,7 +45,7 @@ trait PrevisualizaComprobante
         $serie = $empresa->series()->with('sucursal')->findOrFail($data['serie_id']);
 
         // Same figures that saving would produce. Locked quote lines are never rewritten, so they keep theirs
-        $locked = ! ComprobanteForm::precioLibre() && $this->record?->cotizacion !== null;
+        $locked = ! ComprobanteForm::precioLibre() && $this->record?->tienePreciosPactados();
         $items = collect($data['items'])->values()->map(fn (array $item) => new ComprobanteItem(array_merge(
             $item,
             $locked

@@ -92,7 +92,7 @@ class ComprobanteForm
                             ->required(),
                         Select::make('moneda')
                             ->options(Moneda::class)
-                            ->disabled(fn (?Comprobante $record) => ! self::precioLibre() && $record?->cotizacion !== null)
+                            ->disabled(fn (?Comprobante $record) => ! self::precioLibre() && $record?->tienePreciosPactados())
                             ->default(Moneda::Soles)
                             ->required()
                             ->live(),
@@ -206,7 +206,7 @@ class ComprobanteForm
                             ->relationship('items')
                             ->orderColumn('orden')
                             // Quoted prices are locked for users who cannot change prices
-                            ->disabled(fn (?Comprobante $record) => ! self::precioLibre() && $record?->cotizacion !== null)
+                            ->disabled(fn (?Comprobante $record) => ! self::precioLibre() && $record?->tienePreciosPactados())
                             ->table([
                                 TableColumn::make('Producto')->width('22%'),
                                 TableColumn::make('Descripción')->markAsRequired(),
