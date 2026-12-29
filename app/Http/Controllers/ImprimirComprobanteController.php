@@ -53,7 +53,8 @@ class ImprimirComprobanteController extends Controller
             'cli' => $comprobante->datosCliente(),
             'advertencia' => $advertencia,
             'qrSvg' => $advertencia ? null : self::qr($comprobante),
-            'letras' => NumeroALetras::convertir($comprobante->total, $comprobante->moneda->value),
+            // A draft edited below its advances is negative until corrected: it still has to open
+            'letras' => NumeroALetras::convertir((string) max(0, (float) $comprobante->total), $comprobante->moneda->value),
             'formato' => $formato,
             'enlaces' => $enlaces,
         ]);

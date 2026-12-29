@@ -460,7 +460,7 @@ class EmisionService
         // Only for new documents: issued ones with a single due date can still be resent
         if ($c->forma_pago === 'Credito' && ! $tipo->esNota() && $c->correlativo === null && $c->cuotas->isEmpty()) {
             $errores['cuotas'] = 'Las ventas al crédito requieren al menos una cuota con importe y fecha.';
-        } elseif ($c->forma_pago === 'Credito') {
+        } elseif ($c->forma_pago === 'Credito' && ! $tipo->esNota()) {
             if (! $c->fecha_vencimiento) {
                 $errores['fecha_vencimiento'] = 'Las ventas al crédito requieren fecha de vencimiento.';
             } elseif (! $c->fecha_vencimiento->isAfter($c->fecha_emision)) {
@@ -507,7 +507,8 @@ class EmisionService
         }
 
         // ── Quien no puede gestionar productos tampoco puede alterar precios al facturar ──
-        if (! $c->correlativo && ! $tipo->esNota() && ! Permisos::puede(Permiso::GestionarProductos, $c->empresa)) {
+        // (An advance is a free amount, already limited by its order)
+        if (! $c->correlativo && ! $tipo->esNota() && ! $c->es_anticipo && ! Permisos::puede(Permiso::GestionarProductos, $c->empresa)) {
             if ($problema = $this->itemsFueraDeCatalogo($c)) {
                 $errores['items'] = $problema;
             }

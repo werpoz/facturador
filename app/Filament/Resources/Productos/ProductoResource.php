@@ -10,6 +10,7 @@ use App\Filament\Concerns\AutorizaBorrado;
 use App\Filament\Concerns\EtiquetasEnEspanol;
 use App\Filament\Resources\Kardex\KardexResource;
 use App\Filament\Resources\Productos\Pages\ManageProductos;
+use App\Models\DetraccionCodigo;
 use App\Models\MovimientoStock;
 use App\Models\Producto;
 use App\Services\Inventario\Reservas;
@@ -129,6 +130,11 @@ class ProductoResource extends Resource
                 ->afterStateUpdated(fn (Get $get, Set $set) => $set('precio_con_igv', self::convertir($get('precio_unitario'), $get('tipo_afectacion_igv'), true)))
                 ->required(),
             Toggle::make('activo')->default(true)->inline(false),
+            Select::make('detraccion_codigo')
+                ->label('Código de detracción')
+                ->options(fn () => DetraccionCodigo::opciones())
+                ->placeholder('No sujeto a detracción')
+                ->columnSpanFull(),
 
             Section::make('Inventario')
                 ->columnSpanFull()

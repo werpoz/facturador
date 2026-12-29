@@ -7,6 +7,7 @@ use App\Enums\EstadoPedido;
 use App\Enums\Moneda;
 use App\Exceptions\PedidoInmutable;
 use App\Models\Concerns\RegistraBitacora;
+use App\Services\Ventas\AnticipoService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -134,7 +135,7 @@ class Pedido extends Model
         return $this->estado === EstadoPedido::Pendiente
             && ($this->comprobante_id === null || $this->comprobante->estado === EstadoComprobante::Rechazado)
             // Money already invoiced as an advance has to be credited or deducted first
-            && ! $this->anticipos()->whereNotIn('estado', [EstadoComprobante::Rechazado, EstadoComprobante::Anulado])->exists();
+            && ! app(AnticipoService::class)->sostienePedido($this);
     }
 
     public function convertidaEn(): ?string

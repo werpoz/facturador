@@ -15,6 +15,7 @@ use App\Services\Facturacion\CalculadoraTotales;
 use App\Services\Facturacion\EmisionService;
 use App\Services\Inventario\Reservas;
 use App\Services\Inventario\StockService;
+use App\Services\Ventas\AnticipoService;
 use App\Services\Ventas\BorradorComprobante;
 use App\Services\Ventas\LineasDocumento;
 use App\Support\Permisos;
@@ -110,6 +111,8 @@ class PedidoService
 
         DB::transaction(function () use ($pedido) {
             $p = Pedido::query()->lockForUpdate()->findOrFail($pedido->id);
+            $this->exigir(! app(AnticipoService::class)->sostienePedido($p), 'pedido',
+                'El pedido tiene anticipos vigentes: emite su nota de crédito (o elimina el borrador) antes de anularlo.');
             $this->exigir($p->anulable(), 'pedido', 'Solo se anula un pedido pendiente. Si tiene un borrador, elimínalo primero.');
             $p->update(['estado' => EstadoPedido::Anulado]);
         });

@@ -112,7 +112,7 @@ class Producto extends Model
 
     protected $fillable = [
         'empresa_id', 'codigo', 'codigo_barras', 'nombre', 'descripcion', 'unidad_medida',
-        'precio_unitario', 'tipo_afectacion_igv', 'activo',
+        'precio_unitario', 'tipo_afectacion_igv', 'activo', 'detraccion_codigo',
         'controla_stock', 'stock', 'stock_minimo', 'ubicacion',
     ];
 

@@ -44,6 +44,12 @@ class CamposEmpresa
                 TextInput::make('distrito'),
                 TextInput::make('telefono')->label('Teléfono')->tel(),
                 TextInput::make('email')->label('Correo')->email(),
+                TextInput::make('cuenta_detraccion')
+                    ->label('Cuenta de detracciones (Banco de la Nación)')
+                    ->maxLength(30)
+                    ->regex('/^[0-9-]+$/')
+                    ->helperText('Sin ella no se pueden emitir facturas con detracción.')
+                    ->columnSpan(['md' => 2]),
                 Toggle::make('bloquear_venta_sin_stock')
                     ->label('No permitir vender sin stock')
                     ->helperText('Apagado: se puede vender aunque el sistema marque cero (el stock queda en negativo y te avisa). Encendido: la venta se bloquea.')

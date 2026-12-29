@@ -182,6 +182,20 @@ class AnticipoService
             }
         }
 
+        // What is left of each kind of IGV, and of the total, cannot go below zero
+        $aplicados = $c->anticiposAplicados()->get();
+        foreach ($aplicados->groupBy(fn ($a) => $a->tipo_afectacion_igv->value) as $tipo => $filas) {
+            $base = $c->items->filter(fn ($i) => $i->tipo_afectacion_igv->value === (string) $tipo)
+                ->reduce(fn (BigDecimal $s, $i) => $s->plus($i->valor_venta), BigDecimal::zero());
+            $descontado = $filas->reduce(fn (BigDecimal $s, $a) => $s->plus($a->valor), BigDecimal::zero());
+            if ($base->isLessThan($descontado)) {
+                return ['anticipos' => 'Las líneas del comprobante no cubren los anticipos: deben tener al menos el mismo importe y tipo de IGV que se adelantó.'];
+            }
+        }
+        if ($aplicados->isNotEmpty() && ! BigDecimal::of($c->total)->isPositive()) {
+            return ['anticipos' => 'Los anticipos cubren todo el comprobante: debe quedar un importe por cobrar.'];
+        }
+
         foreach ($c->anticiposAplicados()->orderBy('anticipo_id')->get() as $aplicacion) {
             // Locked in id order: two documents cannot take the same advance at once
             $anticipo = Comprobante::query()->lockForUpdate()->find($aplicacion->anticipo_id);
@@ -204,6 +218,10 @@ class AnticipoService
         if ($pedido->cliente_id !== $c->cliente_id || $pedido->moneda !== $c->moneda) {
             return ['anticipos' => "El anticipo debe tener el mismo cliente y moneda que el {$pedido->codigo}."];
         }
+        // The deduction takes one line per advance
+        if ($c->items->count() !== 1) {
+            return ['items' => 'Un anticipo lleva una sola línea: registra otro anticipo para otro importe.'];
+        }
         $afectacion = $pedido->items->first()->tipo_afectacion_igv;
         if ($c->items->contains(fn ($i) => $i->producto_id !== null || $i->tipo_afectacion_igv !== $afectacion)) {
             return ['items' => 'Un anticipo no lleva productos y usa el mismo tipo de IGV del pedido.'];
@@ -213,6 +231,13 @@ class AnticipoService
         }
 
         return [];
+    }
+
+    /** Money invoiced as advance, or a draft of it, that has not been credited back. */
+    public function sostienePedido(Pedido $pedido): bool
+    {
+        return $pedido->anticipos()->whereNotIn('estado', self::CAIDOS)->get()
+            ->contains(fn (Comprobante $a) => $this->acreditado($a)->isLessThan($a->total));
     }
 
     /** Advances of the order that still stand, net of their credit notes. */

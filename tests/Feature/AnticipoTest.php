@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\EstadoComprobante;
+use App\Enums\EstadoPedido;
 use App\Enums\TipoComprobante;
 use App\Enums\TipoDocumentoIdentidad;
 use App\Filament\Resources\Pedidos\Pages\ViewPedido;
@@ -240,5 +241,72 @@ class AnticipoTest extends TestCase
 
         $this->get(route('comprobantes.imprimir', $final))->assertOk()
             ->assertSee('Anticipo '.$anticipo->numero)->assertSee('826.00');
+    }
+
+    public function test_a_final_invoice_edited_below_its_advances_is_refused(): void
+    {
+        $pedido = $this->pedido();
+        $this->anticipo($pedido, '354');
+        $final = $this->final($pedido);
+
+        // The line stops covering the taxed advance: cheaper, or another kind of IGV
+        foreach ([['precio_unitario' => '200'], ['precio_unitario' => '1180', 'tipo_afectacion_igv' => '20']] as $cambio) {
+            $final->items()->first()->update($cambio);
+            $this->assertStringContainsString('anticipos', $this->error(fn () => $this->emitir($final->fresh())));
+            $this->assertNull($final->fresh()->correlativo);
+        }
+
+        // Saved as it is, the draft can still be looked at
+        app(EmisionService::class)->recalcular($final);
+        $this->get(route('comprobantes.imprimir', $final))->assertOk();
+    }
+
+    public function test_an_advance_has_a_single_line(): void
+    {
+        $borrador = $this->borradorAnticipo($this->pedido(), '354');
+        $borrador->items()->create($borrador->items->sole()->replicate(['comprobante_id'])->toArray());
+
+        $this->assertStringContainsString('una sola línea', $this->error(fn () => $this->emitir($borrador->fresh())));
+    }
+
+    public function test_a_seller_issues_an_advance(): void
+    {
+        $pedido = $this->pedido();
+        $this->actingAs(User::where('email', 'vendedor@demo.pe')->firstOrFail());
+
+        $this->assertSame(EstadoComprobante::Aceptado, $this->anticipo($pedido, '354')->estado);
+    }
+
+    public function test_a_fully_credited_advance_frees_its_order(): void
+    {
+        $pedido = $this->pedido();
+        $anticipo = $this->anticipo($pedido, '354');
+        $this->assertStringContainsString('anticipos', $this->error(fn () => app(PedidoService::class)->anular($pedido->fresh())));
+
+        $nota = $this->empresa->comprobantes()->create([
+            'cliente_id' => $anticipo->cliente_id, 'serie_id' => $this->serie('FC01'), 'serie' => 'FC01',
+            'tipo_comprobante' => TipoComprobante::NotaCredito, 'fecha_emision' => today(), 'estado' => EstadoComprobante::Borrador,
+            'comprobante_referencia_id' => $anticipo->id, 'motivo_codigo' => '01', 'motivo_descripcion' => 'Anulación',
+        ]);
+        $nota->items()->create($anticipo->items->sole()->replicate(['comprobante_id'])->toArray());
+        $this->emitir($nota);
+
+        app(PedidoService::class)->anular($pedido->fresh());
+
+        $this->assertSame(EstadoPedido::Anulado, $pedido->fresh()->estado);
+    }
+
+    /** Notes have no instalments and no due-date field: "Crédito" must not strand them. */
+    public function test_a_credit_note_marked_as_credit_needs_no_due_date(): void
+    {
+        $factura = $this->emitir($this->final($this->pedido()));
+        $nota = $this->empresa->comprobantes()->create([
+            'cliente_id' => $factura->cliente_id, 'serie_id' => $this->serie('FC01'), 'serie' => 'FC01', 'forma_pago' => 'Credito',
+            'tipo_comprobante' => TipoComprobante::NotaCredito, 'fecha_emision' => today(), 'estado' => EstadoComprobante::Borrador,
+            'comprobante_referencia_id' => $factura->id, 'motivo_codigo' => '01', 'motivo_descripcion' => 'Anulación',
+        ]);
+        $nota->items()->create($factura->items->sole()->replicate(['comprobante_id'])->toArray());
+
+        $this->assertNotNull($this->emitir($nota)->correlativo);
     }
 }

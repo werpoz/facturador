@@ -19,7 +19,7 @@ class Empresa extends Model implements HasName
     protected $fillable = [
         'ruc', 'regimen_tributario', 'bloquear_venta_sin_stock', 'reservar_stock_pedidos', 'razon_social', 'nombre_comercial', 'direccion', 'ubigeo',
         'departamento', 'provincia', 'distrito', 'telefono', 'email', 'logo',
-        'pse_proveedor', 'pse_entorno', 'pse_usuario', 'pse_password',
+        'pse_proveedor', 'pse_entorno', 'pse_usuario', 'pse_password', 'cuenta_detraccion',
     ];
 
     protected $hidden = ['pse_password'];

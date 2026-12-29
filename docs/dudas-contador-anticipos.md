@@ -48,3 +48,11 @@ primero.
 
 Confirmar los códigos del catálogo 53 (04 gravado, 05 exonerado, 06 inafecto). Salen de copias de las reglas de
 validación de SUNAT, no de su sitio oficial, y todavía no se probaron contra el PSE.
+
+## 8. Boletas sin identificar al cliente
+
+Con anticipos, una venta de 1,180.00 puede emitirse como dos boletas (600.00 y 580.00) a un cliente sin documento,
+aunque sobre S/ 700.00 una sola boleta exige identificarlo. ¿Debe exigirse el documento cuando el total del pedido
+supera S/ 700.00?
+
+- Mientras tanto: cada comprobante se valida por separado.
