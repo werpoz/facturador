@@ -62,7 +62,7 @@ trait PrevisualizaComprobante
             'tipo_comprobante' => $serie->tipo_comprobante,
             'serie' => $serie->serie,
             'fecha_emision' => $data['fecha_emision'],
-            'fecha_vencimiento' => $data['forma_pago'] === 'Credito' ? ($cuotas->last()?->fecha ?? $data['fecha_vencimiento']) : null,
+            'fecha_vencimiento' => $data['forma_pago'] === 'Credito' ? $cuotas->last()?->fecha : null,
             'moneda' => $data['moneda'],
             'forma_pago' => $data['forma_pago'],
             'motivo_descripcion' => $data['motivo_descripcion'] ?? null,

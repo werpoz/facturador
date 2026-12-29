@@ -423,7 +423,10 @@ class EmisionService
             $errores['fecha_emision'] = "La fecha de emisión no puede tener más de {$dias} días de antigüedad. Actualízala antes de emitir.";
         }
 
-        if ($c->forma_pago === 'Credito') {
+        // Only for new documents: issued ones with a single due date can still be resent
+        if ($c->forma_pago === 'Credito' && ! $tipo->esNota() && $c->correlativo === null && $c->cuotas->isEmpty()) {
+            $errores['cuotas'] = 'Las ventas al crédito requieren al menos una cuota con importe y fecha.';
+        } elseif ($c->forma_pago === 'Credito') {
             if (! $c->fecha_vencimiento) {
                 $errores['fecha_vencimiento'] = 'Las ventas al crédito requieren fecha de vencimiento.';
             } elseif (! $c->fecha_vencimiento->isAfter($c->fecha_emision)) {

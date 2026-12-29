@@ -195,11 +195,12 @@ class FlujosTest extends TestCase
         $this->assertNotNull($this->svc->emitir(
             $this->borrador(TipoComprobante::Factura, 'F001', $cliente, extra: ['fecha_emision' => today()->subDays(3)]))->correlativo);
 
-        // Crédito: vencimiento obligatorio y posterior a la emisión
-        $this->assertRechazaCon('fecha_vencimiento', fn () => $this->svc->emitir(
+        // Crédito: al menos una cuota, y posterior a la emisión
+        $this->assertRechazaCon('cuotas', fn () => $this->svc->emitir(
             $this->borrador(TipoComprobante::Factura, 'F001', $cliente, extra: ['forma_pago' => 'Credito'])));
-        $this->assertRechazaCon('fecha_vencimiento', fn () => $this->svc->emitir(
-            $this->borrador(TipoComprobante::Factura, 'F001', $cliente, extra: ['forma_pago' => 'Credito', 'fecha_vencimiento' => today()])));
+        $hoy = $this->borrador(TipoComprobante::Factura, 'F001', $cliente, extra: ['forma_pago' => 'Credito']);
+        $hoy->cuotas()->create(['monto' => '118', 'fecha' => today()]);
+        $this->assertRechazaCon('cuotas', fn () => $this->svc->emitir($hoy));
     }
 
     public function test_reglas_de_items(): void

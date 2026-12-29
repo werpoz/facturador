@@ -153,14 +153,6 @@ class ComprobanteForm
                             ->inline()
                             ->live()
                             ->required(),
-                        DatePicker::make('fecha_vencimiento')
-                            ->label('Fecha de vencimiento')
-                            // With instalments the due date is the last one
-                            ->visible(fn (Get $get) => $get('forma_pago') === 'Credito' && blank($get('cuotas')))
-                            ->required(fn (Get $get) => $get('forma_pago') === 'Credito' && blank($get('cuotas')))
-                            ->native(false)
-                            ->displayFormat('d/m/Y')
-                            ->after('fecha_emision'),
                     ]),
 
                 Section::make('Totales')
@@ -236,7 +228,7 @@ class ComprobanteForm
 
                 Section::make('Cuotas')
                     ->key('cuotas-seccion')
-                    ->description('Déjalo vacío si es un solo pago en la fecha de vencimiento.')
+                    ->description('Importe y fecha de cada pago. Deben sumar lo que queda por pagar.')
                     ->visible(fn (Get $get) => $get('forma_pago') === 'Credito' && ! self::tipo($get)?->esNota())
                     ->columnSpanFull()
                     ->headerActions([self::dividirEnCuotas()])
@@ -245,6 +237,7 @@ class ComprobanteForm
                             ->hiddenLabel()
                             ->relationship('cuotas')
                             ->defaultItems(0)
+                            ->minItems(1)
                             ->live()
                             ->addActionLabel('Agregar cuota')
                             ->table([

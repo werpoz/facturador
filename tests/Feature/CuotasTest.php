@@ -90,11 +90,19 @@ class CuotasTest extends TestCase
         $this->assertEquals([59, 59], array_column($documento['forma_pago_credito']['cuotas'], 'monto'));
     }
 
-    public function test_a_single_due_date_is_still_one_instalment(): void
+    public function test_a_credit_sale_needs_at_least_one_instalment(): void
     {
-        $c = $this->emitir($this->credito(vence: '2026-04-10'));
+        $this->assertStringContainsString('al menos una cuota', $this->errorAlEmitir($this->credito(vence: '2026-04-10')));
+    }
 
-        $cuotas = app(GiorDocumento::class)->construir($c)['forma_pago_credito']['cuotas'];
+    /** Documents issued before instalments existed only have a due date. */
+    public function test_an_issued_document_without_instalments_counts_as_one(): void
+    {
+        $c = $this->emitir($this->credito([['118', '2026-04-10']]));
+        Comprobante::sinProteccion(fn () => $c->cuotas->each->delete());
+
+        $cuotas = app(GiorDocumento::class)->construir($c->fresh())['forma_pago_credito']['cuotas'];
+
         $this->assertCount(1, $cuotas);
         $this->assertEquals(118, $cuotas[0]['monto']);
         $this->assertSame('2026-04-10', $cuotas[0]['fecha_pago']);

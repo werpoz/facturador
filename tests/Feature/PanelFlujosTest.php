@@ -148,11 +148,11 @@ class PanelFlujosTest extends TestCase
             ->call('create')
             ->assertHasFormErrors(['cliente_id' => 'required', 'serie_id' => 'required']);
 
-        // Crédito sin vencimiento
+        // Crédito sin cuotas
         $this->formulario('03', $this->cliente('45678912'))
             ->fillForm(['forma_pago' => 'Credito'])
             ->call('create')
-            ->assertHasFormErrors(['fecha_vencimiento' => 'required']);
+            ->assertHasFormErrors(['cuotas' => 'min']);
     }
 
     public function test_borrador_se_puede_eliminar(): void
