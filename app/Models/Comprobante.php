@@ -114,6 +114,17 @@ class Comprobante extends Model
     }
 
     /** The quote this document was created from, if any */
+    public function pedido(): HasOne
+    {
+        return $this->hasOne(Pedido::class);
+    }
+
+    /** Born from a quote or an order: the prices were already agreed with the client. */
+    public function tienePreciosPactados(): bool
+    {
+        return $this->cotizacion !== null || $this->pedido !== null;
+    }
+
     public function cotizacion(): HasOne
     {
         return $this->hasOne(Cotizacion::class);

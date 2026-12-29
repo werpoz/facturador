@@ -565,8 +565,8 @@ class EmisionService
         $productos = Producto::query()->where('empresa_id', $c->empresa_id)
             ->whereIn('id', $c->items->pluck('producto_id')->filter())->get()->keyBy('id');
 
-        // A document born from a quote keeps the quoted prices
-        $cotizados = $c->cotizacion?->items ?? collect();
+        // A document born from a quote or an order keeps the agreed prices
+        $cotizados = $c->cotizacion?->items ?? $c->pedido?->items ?? collect();
 
         foreach ($c->items as $item) {
             if ($cotizados->contains(fn ($q) => $q->mismoPrecio($item->producto_id, $item->descripcion, $item->unidad_medida, (string) $item->precio_unitario, $item->tipo_afectacion_igv))) {
@@ -630,6 +630,9 @@ class EmisionService
             foreach ($original->items as $item) {
                 $copia->items()->create($item->replicate(['comprobante_id'])->toArray());
             }
+
+            // The corrected copy now answers for the order, which stays reserved until it is issued
+            $original->pedido?->update(['comprobante_id' => $copia->id]);
 
             return $this->recalcular($copia);
         });

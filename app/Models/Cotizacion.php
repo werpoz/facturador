@@ -4,12 +4,14 @@ namespace App\Models;
 
 use App\Enums\EstadoComprobante;
 use App\Enums\EstadoCotizacion;
+use App\Enums\EstadoPedido;
 use App\Enums\Moneda;
 use App\Exceptions\CotizacionInmutable;
 use App\Models\Concerns\RegistraBitacora;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /** A saved quote never changes: a new one is issued, with a new number. */
 class Cotizacion extends Model
@@ -83,6 +85,12 @@ class Cotizacion extends Model
         return $this->belongsTo(self::class, 'basada_en_id');
     }
 
+    /** The order that took this quote, unless it was voided. */
+    public function pedidoVigente(): HasOne
+    {
+        return $this->hasOne(Pedido::class)->where('estado', '!=', EstadoPedido::Anulado);
+    }
+
     public function items(): HasMany
     {
         return $this->hasMany(CotizacionItem::class)->orderBy('orden')->orderBy('id');
@@ -102,7 +110,7 @@ class Cotizacion extends Model
     public function situacion(): EstadoCotizacion
     {
         return match (true) {
-            $this->comprobante_id !== null => EstadoCotizacion::Convertida,
+            $this->comprobante_id !== null || $this->pedidoVigente !== null => EstadoCotizacion::Convertida,
             $this->estado === EstadoCotizacion::Pendiente && $this->vencida() => EstadoCotizacion::Vencida,
             default => $this->estado,
         };
@@ -110,15 +118,15 @@ class Cotizacion extends Model
 
     public function convertible(): bool
     {
-        return $this->comprobante_id === null && $this->estado === EstadoCotizacion::Pendiente;
+        return $this->comprobante_id === null && $this->estado === EstadoCotizacion::Pendiente && $this->pedidoVigente === null;
     }
 
-    /** What the quote turned into, e.g. "Boleta de venta B001-00000001"; null if not converted. */
+    /** What the quote turned into: an order, or a document, e.g. "Boleta de venta B001-00000001"; null if not converted. */
     public function convertidaEn(): ?string
     {
         $c = $this->comprobante;
         if (! $c) {
-            return null;
+            return $this->pedidoVigente ? "Pedido {$this->pedidoVigente->codigo}" : null;
         }
 
         return $c->tipo_comprobante->getLabel().' '.($c->correlativo ? $c->numero : 'en borrador')

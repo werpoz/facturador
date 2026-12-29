@@ -132,10 +132,13 @@ class StockService
 
         $pedido = $this->cantidadesPorProducto($c);
         $faltan = [];
+        // The order this document comes from does not compete with itself
+        $reservado = app(Reservas::class)->cantidades(array_keys($pedido), excluirComprobanteId: $c->id);
 
         foreach (Producto::query()->whereIn('id', array_keys($pedido))->get() as $p) {
-            if ($pedido[$p->id]->isGreaterThan($p->stock)) {
-                $faltan[] = "No hay stock suficiente de \"{$p->descripcion}\": pides ".self::fmt($pedido[$p->id]).' y quedan '.self::fmt($p->stock).'.';
+            $disponible = BigDecimal::of($p->stock)->minus($reservado[$p->id] ?? 0);
+            if ($pedido[$p->id]->isGreaterThan($disponible)) {
+                $faltan[] = "No hay stock suficiente de \"{$p->descripcion}\": pides ".self::fmt($pedido[$p->id]).' y quedan '.self::fmt($disponible).'.';
             }
         }
 
@@ -214,15 +217,20 @@ class StockService
             $sql = 'update productos set stock = stock + ? where id = ?';
             $parametros = [$delta, $productoId];
             if ($exigirDisponible) {
-                $sql .= ' and stock + ? >= 0'; // condición atómica: imposible vender lo que otro ya se llevó
-                $parametros[] = $delta;
+                // Condición atómica: imposible vender lo que otro ya se llevó o tiene reservado.
+                // The document being issued no longer counts: it already has its number.
+                $reservado = Reservas::lineas()->where('pedido_items.producto_id', $productoId)
+                    ->selectRaw('coalesce(sum(pedido_items.cantidad), 0)')->toBase();
+                $sql .= " and stock + ? >= ({$reservado->toSql()})";
+                array_push($parametros, $delta, ...$reservado->getBindings());
             }
 
             if (DB::update($sql, $parametros) === 0) {
                 $p = Producto::query()->find($productoId);
+                $disponible = $p ? BigDecimal::of($p->stock)->minus(app(Reservas::class)->cantidades([$productoId])[$productoId] ?? 0) : null;
                 throw ValidationException::withMessages([
                     'items' => $p
-                        ? "No hay stock suficiente de \"{$p->descripcion}\" (quedan ".self::fmt($p->stock).').'
+                        ? "No hay stock suficiente de \"{$p->descripcion}\" (quedan ".self::fmt($disponible).').'
                         : 'Uno de los productos ya no existe.',
                 ]);
             }

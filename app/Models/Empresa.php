@@ -17,7 +17,7 @@ class Empresa extends Model implements HasName
     protected array $bitacoraOcultar = ['pse_password'];
 
     protected $fillable = [
-        'ruc', 'regimen_tributario', 'bloquear_venta_sin_stock', 'razon_social', 'nombre_comercial', 'direccion', 'ubigeo',
+        'ruc', 'regimen_tributario', 'bloquear_venta_sin_stock', 'reservar_stock_pedidos', 'razon_social', 'nombre_comercial', 'direccion', 'ubigeo',
         'departamento', 'provincia', 'distrito', 'telefono', 'email', 'logo',
         'pse_proveedor', 'pse_entorno', 'pse_usuario', 'pse_password',
     ];
@@ -30,6 +30,7 @@ class Empresa extends Model implements HasName
             'pse_password' => 'encrypted',
             'regimen_tributario' => RegimenTributario::class,
             'bloquear_venta_sin_stock' => 'boolean',
+            'reservar_stock_pedidos' => 'boolean',
         ];
     }
 
@@ -179,6 +180,11 @@ class Empresa extends Model implements HasName
     public function suscripcion(): HasOne
     {
         return $this->hasOne(Suscripcion::class);
+    }
+
+    public function pedidos(): HasMany
+    {
+        return $this->hasMany(Pedido::class);
     }
 
     public function cotizaciones(): HasMany
