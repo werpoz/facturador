@@ -16,6 +16,9 @@ use App\Models\Producto;
 use App\Models\Serie;
 use App\Services\Facturacion\CalculadoraTotales;
 use App\Support\Permisos;
+use Brick\Math\BigDecimal;
+use Brick\Math\RoundingMode;
+use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Repeater;
@@ -30,11 +33,43 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class ComprobanteForm
 {
+    /** Splits the total in equal monthly instalments; the last one takes the rounding cents. */
+    private static function dividirEnCuotas(): Action
+    {
+        return Action::make('dividirEnCuotas')
+            ->label('Dividir en partes iguales')
+            ->icon(Heroicon::OutlinedCalendarDays)
+            ->color('gray')
+            ->schema([
+                TextInput::make('numero')->label('Número de cuotas')->integer()->minValue(1)->maxValue(36)->default(2)->required(),
+                DatePicker::make('primera')->label('Vence la primera')->default(fn () => today()->addMonthNoOverflow()->toDateString())
+                    ->minDate(fn () => today()->addDay())->required(),
+            ])
+            ->action(function (array $data, Get $get, Set $set) {
+                $total = BigDecimal::of((string) self::totales($get)['total'])->toScale(2, RoundingMode::HalfUp);
+                $numero = (int) $data['numero'];
+                $parte = $total->dividedBy($numero, 2, RoundingMode::Down);
+                $cuotas = [];
+
+                for ($i = 0; $i < $numero; $i++) {
+                    $cuotas[(string) Str::uuid()] = [
+                        'monto' => (string) ($i === $numero - 1 ? $total->minus($parte->multipliedBy($numero - 1)) : $parte),
+                        'fecha' => Carbon::parse($data['primera'])->addMonthsNoOverflow($i)->toDateString(),
+                    ];
+                }
+
+                $set('cuotas', $cuotas);
+            });
+    }
+
     public static function configure(Schema $schema): Schema
     {
         return $schema
@@ -120,8 +155,9 @@ class ComprobanteForm
                             ->required(),
                         DatePicker::make('fecha_vencimiento')
                             ->label('Fecha de vencimiento')
-                            ->visible(fn (Get $get) => $get('forma_pago') === 'Credito')
-                            ->required(fn (Get $get) => $get('forma_pago') === 'Credito')
+                            // With instalments the due date is the last one
+                            ->visible(fn (Get $get) => $get('forma_pago') === 'Credito' && blank($get('cuotas')))
+                            ->required(fn (Get $get) => $get('forma_pago') === 'Credito' && blank($get('cuotas')))
                             ->native(false)
                             ->displayFormat('d/m/Y')
                             ->after('fecha_emision'),
@@ -196,6 +232,29 @@ class ComprobanteForm
                             ->label('Sustento')
                             ->required(fn (Get $get) => self::tipo($get)?->esNota())
                             ->maxLength(250),
+                    ]),
+
+                Section::make('Cuotas')
+                    ->key('cuotas-seccion')
+                    ->description('Déjalo vacío si es un solo pago en la fecha de vencimiento.')
+                    ->visible(fn (Get $get) => $get('forma_pago') === 'Credito' && ! self::tipo($get)?->esNota())
+                    ->columnSpanFull()
+                    ->headerActions([self::dividirEnCuotas()])
+                    ->schema([
+                        Repeater::make('cuotas')
+                            ->hiddenLabel()
+                            ->relationship('cuotas')
+                            ->defaultItems(0)
+                            ->live()
+                            ->addActionLabel('Agregar cuota')
+                            ->table([
+                                TableColumn::make('Importe')->markAsRequired(),
+                                TableColumn::make('Vence')->markAsRequired(),
+                            ])
+                            ->schema([
+                                TextInput::make('monto')->numeric()->minValue(0.01)->required(),
+                                DatePicker::make('fecha')->native(false)->displayFormat('d/m/Y')->required(),
+                            ]),
                     ]),
 
                 Section::make('Detalle')

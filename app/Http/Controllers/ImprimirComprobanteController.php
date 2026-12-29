@@ -31,7 +31,7 @@ class ImprimirComprobanteController extends Controller
     /** @param  array{a4: string, ticket: string}  $enlaces  links of the format switch */
     public static function vista(Request $request, Comprobante $comprobante, array $enlaces): View
     {
-        $comprobante->load(['empresa', 'cliente', 'items', 'referencia', 'serieRelacion.sucursal']);
+        $comprobante->load(['empresa', 'cliente', 'items', 'cuotas', 'referencia', 'serieRelacion.sucursal']);
 
         return self::hoja($comprobante, $request->query('formato') === 'ticket' ? 'ticket' : 'a4', $enlaces);
     }

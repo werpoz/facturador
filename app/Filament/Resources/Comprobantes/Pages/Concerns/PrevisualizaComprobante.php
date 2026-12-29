@@ -7,6 +7,7 @@ use App\Filament\Resources\Comprobantes\Schemas\ComprobanteForm;
 use App\Http\Controllers\ImprimirComprobanteController;
 use App\Models\Comprobante;
 use App\Models\ComprobanteItem;
+use App\Models\Cuota;
 use App\Services\Facturacion\CalculadoraTotales;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
@@ -53,11 +54,15 @@ trait PrevisualizaComprobante
                 : ComprobanteForm::calcularItem($item),
         )));
 
+        $cuotas = $data['forma_pago'] === 'Credito'
+            ? collect($data['cuotas'] ?? [])->map(fn (array $cuota) => new Cuota($cuota))->sortBy('fecha')->values()
+            : collect();
+
         $comprobante = new Comprobante([
             'tipo_comprobante' => $serie->tipo_comprobante,
             'serie' => $serie->serie,
             'fecha_emision' => $data['fecha_emision'],
-            'fecha_vencimiento' => $data['forma_pago'] === 'Credito' ? $data['fecha_vencimiento'] : null,
+            'fecha_vencimiento' => $data['forma_pago'] === 'Credito' ? ($cuotas->last()?->fecha ?? $data['fecha_vencimiento']) : null,
             'moneda' => $data['moneda'],
             'forma_pago' => $data['forma_pago'],
             'motivo_descripcion' => $data['motivo_descripcion'] ?? null,
@@ -74,6 +79,7 @@ trait PrevisualizaComprobante
         $comprobante->setRelation('cliente', $empresa->clientes()->findOrFail($data['cliente_id']));
         $comprobante->setRelation('serieRelacion', $serie);
         $comprobante->setRelation('items', $items);
+        $comprobante->setRelation('cuotas', $cuotas);
         $comprobante->setRelation('referencia', $serie->tipo_comprobante->esNota()
             ? $empresa->comprobantes()->find($data['comprobante_referencia_id'] ?? null)
             : null);

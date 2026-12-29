@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 
 #[ObservedBy(ComprobanteObserver::class)]
 class Comprobante extends Model
@@ -111,6 +112,32 @@ class Comprobante extends Model
     public function etiquetaBitacora(): string
     {
         return mb_strtolower($this->tipo_comprobante->getLabel()).' '.$this->numero;
+    }
+
+    public function cuotas(): HasMany
+    {
+        return $this->hasMany(Cuota::class)->orderBy('fecha')->orderBy('id');
+    }
+
+    /**
+     * What the client has to pay and when. Empty for cash sales and notes.
+     *
+     * @return Collection<int, array{monto: string, fecha: Carbon}>
+     */
+    public function cronograma(): Collection
+    {
+        if ($this->forma_pago !== 'Credito' || $this->tipo_comprobante->esNota()) {
+            return collect();
+        }
+
+        if ($this->cuotas->isNotEmpty()) {
+            return $this->cuotas->sortBy('fecha')->values()
+                ->map(fn (Cuota $cuota) => ['monto' => (string) $cuota->monto, 'fecha' => $cuota->fecha]);
+        }
+
+        return $this->fecha_vencimiento
+            ? collect([['monto' => (string) $this->total, 'fecha' => $this->fecha_vencimiento]])
+            : collect();
     }
 
     /** The quote this document was created from, if any */

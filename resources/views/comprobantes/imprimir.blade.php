@@ -51,7 +51,7 @@
         @if ($cli['direccion'])<strong>Dirección:</strong> <span>{{ $cli['direccion'] }}</span>@endif
         <strong>Fecha emisión:</strong> <span>{{ $c->fecha_emision->format('d/m/Y') }}</span>
         <strong>Moneda:</strong> <span>{{ $c->moneda->getLabel() }}</span>
-        <strong>Forma de pago:</strong> <span>{{ $c->forma_pago === 'Credito' ? 'Crédito' : 'Contado' }}</span>
+        <strong>Condición de pago:</strong> <span>{{ $c->forma_pago === 'Credito' ? 'Crédito' : 'Contado' }}</span>
         @if ($c->fecha_vencimiento)<strong>Vencimiento:</strong> <span>{{ $c->fecha_vencimiento->format('d/m/Y') }}</span>@endif
         @if ($c->referencia)
             <strong>Doc. que modifica:</strong> <span>{{ $c->referencia->numero }}</span>
@@ -112,6 +112,20 @@
     </div>
 
     <div class="letras">{{ $letras }}</div>
+    @if ($c->cronograma()->isNotEmpty())
+        <table>
+            <thead><tr><th>Cuota</th><th>Vence</th><th class="num">Importe</th></tr></thead>
+            <tbody>
+            @foreach ($c->cronograma() as $cuota)
+                <tr>
+                    <td>{{ $loop->iteration }}</td>
+                    <td>{{ $cuota['fecha']->format('d/m/Y') }}</td>
+                    <td class="num">{{ $s }} {{ $f($cuota['monto']) }}</td>
+                </tr>
+            @endforeach
+            </tbody>
+        </table>
+    @endif
     @if ($c->op_gratuitas > 0)<div class="letras">{{ $c->leyendas()['1002'] }}</div>@endif
     @if ($c->observaciones)<div class="legal">Obs.: {{ $c->observaciones }}</div>@endif
     @if ($advertencia)

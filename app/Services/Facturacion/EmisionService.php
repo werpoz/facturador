@@ -12,6 +12,7 @@ use App\Jobs\EnviarComprobanteJob;
 use App\Models\Bitacora;
 use App\Models\Comprobante;
 use App\Models\ComprobanteItem;
+use App\Models\Cuota;
 use App\Models\Empresa;
 use App\Models\GuiaRemision;
 use App\Models\LogEnvio;
@@ -51,9 +52,24 @@ class EmisionService
             }
 
             $comprobante->update($this->calculadora->calcularTotales($items));
+            $this->ordenarCuotas($comprobante);
 
             return $comprobante->refresh();
         });
+    }
+
+    /** Instalments only exist on credit sales, and the last one is the due date of the document. */
+    private function ordenarCuotas(Comprobante $comprobante): void
+    {
+        if ($comprobante->forma_pago !== 'Credito' || $comprobante->tipo_comprobante->esNota()) {
+            $comprobante->cuotas()->get()->each->delete();
+
+            return;
+        }
+
+        if ($ultima = $comprobante->cuotas()->reorder()->orderByDesc('fecha')->first()) {
+            $comprobante->update(['fecha_vencimiento' => $ultima->fecha]);
+        }
     }
 
     /** Valida reglas SUNAT, asigna correlativo y manda el comprobante a la cola de envío. */
@@ -415,6 +431,18 @@ class EmisionService
             }
         }
 
+        if ($c->forma_pago === 'Credito' && ! $tipo->esNota() && $c->cuotas->isNotEmpty()) {
+            $suma = $c->cuotas->reduce(fn (BigDecimal $total, Cuota $cuota) => $total->plus($cuota->monto), BigDecimal::zero());
+
+            if ($c->cuotas->contains(fn (Cuota $cuota) => BigDecimal::of($cuota->monto)->isLessThanOrEqualTo(0))) {
+                $errores['cuotas'] = 'Cada cuota debe tener un importe mayor a cero.';
+            } elseif ($c->cuotas->contains(fn (Cuota $cuota) => ! $cuota->fecha->isAfter($c->fecha_emision))) {
+                $errores['cuotas'] = 'Cada cuota debe vencer después de la fecha de emisión.';
+            } elseif (! $suma->isEqualTo($c->total)) {
+                $errores['cuotas'] = "Las cuotas suman {$suma->toScale(2)} y el total es {$c->total}.";
+            }
+        }
+
         // ── Ítems ──
         if ($c->items->isEmpty()) {
             $errores['items'] = 'El comprobante debe tener al menos un ítem.';
@@ -629,6 +657,10 @@ class EmisionService
 
             foreach ($original->items as $item) {
                 $copia->items()->create($item->replicate(['comprobante_id'])->toArray());
+            }
+
+            foreach ($original->cuotas as $cuota) {
+                $copia->cuotas()->create($cuota->only(['monto', 'fecha']));
             }
 
             // The corrected copy now answers for the order, which stays reserved until it is issued

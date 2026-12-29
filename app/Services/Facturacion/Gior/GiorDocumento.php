@@ -217,7 +217,9 @@ class GiorDocumento
                 $documento['fecha_vencimiento'] = $c->fecha_vencimiento->format('Y-m-d');
                 $documento['forma_pago_credito'] = [
                     'monto_neto_pendiente_pago' => $this->monto($c->total),
-                    'cuotas' => [['monto' => $this->monto($c->total), 'fecha_pago' => $c->fecha_vencimiento->format('Y-m-d')]],
+                    'cuotas' => $c->cronograma()
+                        ->map(fn (array $cuota) => ['monto' => $this->monto($cuota['monto']), 'fecha_pago' => $cuota['fecha']->format('Y-m-d')])
+                        ->all(),
                 ];
             }
         }
