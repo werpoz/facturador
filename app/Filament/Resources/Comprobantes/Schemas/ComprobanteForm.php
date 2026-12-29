@@ -2,6 +2,13 @@
 
 namespace App\Filament\Resources\Comprobantes\Schemas;
 
+use Illuminate\Support\Collection;
+use Filament\Notifications\Notification;
+use Filament\Forms\Components\Toggle;
+use Closure;
+use App\Services\Facturacion\DetraccionService;
+use App\Models\DetraccionCodigo;
+use App\Models\ComprobanteItem;
 use App\Enums\EstadoComprobante;
 use App\Enums\Moneda;
 use App\Enums\MotivoNotaCredito;
@@ -54,7 +61,10 @@ class ComprobanteForm
                     ->minDate(fn () => today()->addDay())->required(),
             ])
             ->action(function (array $data, Get $get, Set $set, ?Comprobante $record) {
-                $total = BigDecimal::of((string) self::totales($get, $record)['total'])->toScale(2, RoundingMode::HalfUp);
+                // Instalments cover what the issuer collects: the total minus any detraction
+                $total = BigDecimal::of((string) self::totales($get, $record)['total'])
+                    ->minus(self::detraccion($get, $record)['detraccion_retenido'])
+                    ->toScale(2, RoundingMode::HalfUp);
                 $numero = (int) $data['numero'];
                 $parte = $total->dividedBy($numero, 2, RoundingMode::Down);
                 $cuotas = [];
@@ -181,6 +191,53 @@ class ComprobanteForm
                             ->size('lg')
                             ->weight('bold')
                             ->color('primary'),
+                        TextEntry::make('resumen_detraccion')->inlineLabel()->label('Detracción')
+                            ->state(fn (Get $get, ?Comprobante $record) => '- '.self::simbolo($get).' '.number_format((float) self::detraccion($get, $record)['detraccion_retenido'], 2))
+                            ->visible(fn (Get $get) => self::conDetraccion($get)),
+                        TextEntry::make('resumen_neto')->inlineLabel()->label('NETO A PAGAR')
+                            ->state(fn (Get $get, ?Comprobante $record) => self::simbolo($get).' '.number_format(
+                                (float) self::totales($get, $record)['total'] - (float) self::detraccion($get, $record)['detraccion_retenido'], 2))
+                            ->weight('bold')
+                            ->visible(fn (Get $get) => self::conDetraccion($get)),
+                    ]),
+
+                Section::make('Detracción')
+                    ->key('detraccion-seccion')
+                    ->visible(fn (Get $get) => self::tipo($get) === TipoComprobante::Factura)
+                    ->columnSpanFull()
+                    ->columns(3)
+                    ->schema([
+                        Toggle::make('sujeto_detraccion')
+                            ->label('Sujeta a detracción')
+                            ->helperText('Se activa sola si un producto tiene código de detracción y la operación supera S/ 700.')
+                            ->inline(false)
+                            ->live(),
+                        Select::make('detraccion_codigo')
+                            ->label('Bien o servicio (catálogo 54)')
+                            ->options(fn () => DetraccionCodigo::opciones())
+                            ->required()
+                            ->visible(fn (Get $get) => (bool) $get('sujeto_detraccion'))
+                            ->live(),
+                        TextInput::make('tipo_cambio')
+                            ->label('Tipo de cambio')
+                            ->helperText('Venta SBS del día de emisión.')
+                            ->numeric()->minValue(0.001)->step('0.001')
+                            ->visible(fn (Get $get) => self::moneda($get) === Moneda::Dolares)
+                            ->live(onBlur: true),
+                        TextInput::make('detraccion_omitida_motivo')
+                            ->label('¿Por qué no lleva detracción?')
+                            ->maxLength(250)
+                            ->required()
+                            ->visible(fn (Get $get, ?Comprobante $record) => ! $get('sujeto_detraccion') && self::detraccionSugerida($get, $record))
+                            ->columnSpan(2),
+                        TextEntry::make('detraccion_deposito')
+                            ->label('A depositar en el Banco de la Nación')
+                            ->state(function (Get $get, ?Comprobante $record) {
+                                $d = self::detraccion($get, $record);
+
+                                return 'S/ '.number_format((float) $d['detraccion_monto'], 2).' ('.(float) $d['detraccion_porcentaje'].'%)';
+                            })
+                            ->visible(fn (Get $get) => (bool) $get('sujeto_detraccion')),
                     ]),
 
                 Section::make('Documento que modifica')
@@ -419,7 +476,7 @@ class ComprobanteForm
     }
 
     /** Totales en vivo del formulario (lo definitivo se recalcula en el servidor al guardar). */
-    public static function totales(Get $get, ?Comprobante $record = null): array
+    public static function totales(Get|Closure $get, ?Comprobante $record = null): array
     {
         $calc = app(CalculadoraTotales::class);
         $items = [];
@@ -444,6 +501,117 @@ class ComprobanteForm
         }
 
         return $totales;
+    }
+
+    private static function moneda(Get $get): ?Moneda
+    {
+        $m = $get('moneda');
+
+        return $m instanceof Moneda ? $m : Moneda::tryFrom((string) $m);
+    }
+
+    private static function conDetraccion(Get $get): bool
+    {
+        return self::tipo($get) === TipoComprobante::Factura && $get('sujeto_detraccion');
+    }
+
+    /**
+     * The document on screen, as far as the detraction rules need it.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array{Comprobante, Collection<int, ComprobanteItem>}
+     */
+    private static function enPantalla(array $data, string $total, ?Comprobante $record): array
+    {
+        $c = new Comprobante([
+            'empresa_id' => Filament::getTenant()->id,
+            'tipo_comprobante' => $data['tipo_comprobante'] ?? null,
+            'moneda' => $data['moneda'] ?? Moneda::Soles,
+            'tipo_cambio' => is_numeric($data['tipo_cambio'] ?? null) ? $data['tipo_cambio'] : null,
+            'total' => $total,
+            'total_anticipos' => $record?->total_anticipos ?? 0,
+            'es_anticipo' => (bool) $record?->es_anticipo,
+            'pedido_anticipo_id' => $record?->pedido_anticipo_id,
+            'sujeto_detraccion' => (bool) ($data['sujeto_detraccion'] ?? false),
+            'detraccion_codigo' => $data['detraccion_codigo'] ?? null,
+            'detraccion_omitida_motivo' => $data['detraccion_omitida_motivo'] ?? null,
+        ]);
+        $c->setRelation('empresa', Filament::getTenant());
+
+        // A saved draft is found by its order, when it has one
+        if ($record) {
+            $c->id = $record->id;
+            $c->exists = true;
+        }
+
+        $items = collect($data['items'] ?? [])->values()
+            ->map(fn (array $item) => new ComprobanteItem(['producto_id' => $item['producto_id'] ?? null]));
+
+        return [$c, $items];
+    }
+
+    /** @return array<string, mixed> */
+    private static function datosDetraccion(Get $get): array
+    {
+        return collect(['tipo_comprobante', 'moneda', 'tipo_cambio', 'sujeto_detraccion', 'detraccion_codigo', 'detraccion_omitida_motivo', 'items'])
+            ->mapWithKeys(fn (string $campo) => [$campo => $get($campo)])->all();
+    }
+
+    /** @return array<string, mixed> detraction figures for what is on screen */
+    public static function detraccion(Get $get, ?Comprobante $record = null): array
+    {
+        [$c, $items] = self::enPantalla(self::datosDetraccion($get), self::totales($get, $record)['total'], $record);
+
+        return app(DetraccionService::class)->calcular($c, $items);
+    }
+
+    private static function detraccionSugerida(Get $get, ?Comprobante $record): bool
+    {
+        [$c, $items] = self::enPantalla(self::datosDetraccion($get), self::totales($get, $record)['total'], $record);
+
+        return app(DetraccionService::class)->sugerida($c, $items);
+    }
+
+    /** Runs after any change on the page: proposes the code and turns the switch on or off. */
+    public static function sincronizarDetraccion(object $page, string $key): void
+    {
+        $data = $page->data;
+        $record = $page->record ?? null;
+        $record = $record instanceof Comprobante ? $record : null;
+        $totales = self::totales(fn (string $campo) => $data[$campo] ?? null, $record);
+        [$c, $items] = self::enPantalla($data, $totales['total'], $record);
+        $servicio = app(DetraccionService::class);
+
+        if ($c->tipo_comprobante !== TipoComprobante::Factura) {
+            $page->data['sujeto_detraccion'] = false;
+
+            return;
+        }
+
+        $codigos = $servicio->codigos($c, $items);
+        $propuesto = $codigos->count() === 1 ? $codigos->first() : null;
+
+        if (str_ends_with($key, 'producto_id') && $propuesto) {
+            $page->data['detraccion_codigo'] = $propuesto;
+        }
+
+        $sujeto = (bool) ($data['sujeto_detraccion'] ?? false);
+
+        if ($key !== 'sujeto_detraccion') {
+            if (! $sujeto && blank($data['detraccion_omitida_motivo'] ?? null) && $servicio->sugerida($c, $items)) {
+                $page->data['sujeto_detraccion'] = $sujeto = true;
+                Notification::make()->info()
+                    ->title('Factura sujeta a detracción')
+                    ->body('Se activó porque el servicio está sujeto y la operación supera S/ 700.')
+                    ->send();
+            } elseif ($sujeto && $c->moneda === Moneda::Soles && ! $servicio->superaMinimo($c)) {
+                $page->data['sujeto_detraccion'] = $sujeto = false;
+            }
+        }
+
+        if ($sujeto && blank($page->data['detraccion_codigo'] ?? null) && $propuesto) {
+            $page->data['detraccion_codigo'] = $propuesto;
+        }
     }
 
     public static function monto(Get $get, string $clave, ?Comprobante $record = null): string

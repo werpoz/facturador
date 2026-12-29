@@ -76,6 +76,13 @@ class ComprobanteInfolist
                         TextEntry::make('igv')->label('IGV')->money($money, locale: 'es_PE')->inlineLabel(),
                         TextEntry::make('total')->label('TOTAL')->money($money, locale: 'es_PE')->inlineLabel()
                             ->size('lg')->weight('bold')->color('primary'),
+                        TextEntry::make('detraccion_retenido')->label('Detracción')->money($money, locale: 'es_PE')->inlineLabel()
+                            ->visible(fn (Comprobante $record) => $record->sujeto_detraccion),
+                        TextEntry::make('neto_a_cobrar')->label('NETO A PAGAR')->inlineLabel()->weight('bold')
+                            ->state(fn (Comprobante $record) => $record->netoACobrar())->money($money, locale: 'es_PE')
+                            ->visible(fn (Comprobante $record) => $record->sujeto_detraccion),
+                        TextEntry::make('detraccion_monto')->label('Depósito en soles')->money('PEN', locale: 'es_PE')->inlineLabel()
+                            ->visible(fn (Comprobante $record) => $record->sujeto_detraccion),
                     ]),
 
                 Section::make('Detalle')

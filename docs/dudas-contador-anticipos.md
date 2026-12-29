@@ -11,7 +11,7 @@ Mientras no haya respuesta, el sistema aplica la opción indicada en "Mientras t
 detracción? De ser así, ¿con qué código y porcentaje? ¿Se aplica sobre cada anticipo y sobre la factura final?
 
 - Por qué importa: cambia el importe neto pendiente que se declara en las cuotas.
-- Mientras tanto: el sistema no maneja detracción. No emitir en producción facturas al crédito sujetas a ella.
+- Mientras tanto: ver `dudas-contador-detracciones.md`.
 
 ## 2. Anular o devolver una factura final que ya descontó anticipos
 

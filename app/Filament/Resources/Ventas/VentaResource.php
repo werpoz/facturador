@@ -151,6 +151,9 @@ class VentaResource extends Resource
                         ->visible(fn (Venta $record) => $record->debitado > 0),
                     TextEntry::make('neto')->label('NETO')->money($money, locale: 'es_PE')->inlineLabel()
                         ->size('lg')->weight('bold')->color('primary'),
+                    TextEntry::make('detraccion')->label('Detracción')->inlineLabel()
+                        ->state(fn (Venta $record) => (string) $record->principal?->detraccion_retenido)->money($money, locale: 'es_PE')
+                        ->visible(fn (Venta $record) => (bool) $record->principal?->sujeto_detraccion),
                     TextEntry::make('pagado')->label('Pagado')->inlineLabel()
                         ->state(fn (Venta $record) => (string) $record->pagado())->money($money, locale: 'es_PE')
                         ->visible(fn (Venta $record) => $record->porCobrar()),

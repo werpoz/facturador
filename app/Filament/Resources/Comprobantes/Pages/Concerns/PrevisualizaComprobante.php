@@ -9,6 +9,7 @@ use App\Models\Comprobante;
 use App\Models\ComprobanteItem;
 use App\Models\Cuota;
 use App\Services\Facturacion\CalculadoraTotales;
+use App\Services\Facturacion\DetraccionService;
 use Brick\Math\BigDecimal;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
@@ -84,6 +85,11 @@ trait PrevisualizaComprobante
             'observaciones' => $data['observaciones'] ?? null,
             'estado' => EstadoComprobante::Borrador,
             'es_anticipo' => (bool) $this->record?->es_anticipo,
+            'tipo_cambio' => $data['tipo_cambio'] ?? null,
+            'empresa_id' => $empresa->id,
+            'sujeto_detraccion' => (bool) ($data['sujeto_detraccion'] ?? false),
+            'detraccion_codigo' => $data['detraccion_codigo'] ?? null,
+            'detraccion_omitida_motivo' => $data['detraccion_omitida_motivo'] ?? null,
         ] + $totales);
 
         $comprobante->setRelation('empresa', $empresa);
@@ -95,6 +101,8 @@ trait PrevisualizaComprobante
         $comprobante->setRelation('referencia', $serie->tipo_comprobante->esNota()
             ? $empresa->comprobantes()->find($data['comprobante_referencia_id'] ?? null)
             : null);
+
+        $comprobante->fill(app(DetraccionService::class)->calcular($comprobante, $items));
 
         return ImprimirComprobanteController::hoja($comprobante, 'a4', null)->render();
     }

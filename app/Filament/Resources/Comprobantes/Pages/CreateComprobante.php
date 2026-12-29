@@ -8,6 +8,7 @@ use App\Enums\TipoComprobante;
 use App\Filament\Resources\Comprobantes\ComprobanteResource;
 use App\Filament\Resources\Comprobantes\Pages\Concerns\PreparaDatosComprobante;
 use App\Filament\Resources\Comprobantes\Pages\Concerns\PrevisualizaComprobante;
+use App\Filament\Resources\Comprobantes\Pages\Concerns\SugiereDetraccion;
 use App\Filament\Resources\Comprobantes\Schemas\ComprobanteForm;
 use App\Models\Comprobante;
 use App\Services\Facturacion\EmisionService;
@@ -22,6 +23,7 @@ class CreateComprobante extends CreateRecord
 {
     use PreparaDatosComprobante;
     use PrevisualizaComprobante;
+    use SugiereDetraccion;
 
     protected static string $resource = ComprobanteResource::class;
 

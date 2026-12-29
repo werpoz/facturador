@@ -292,7 +292,8 @@ Reglas que garantiza (`app/Services/Compras/CompraService.php`):
 - [ ] Consulta de RUC/DNI para autocompletar clientes (`ClienteResource::campos()`, hay un TODO)
 - [ ] Comunicación de baja / resumen de anulación de boletas (según soporte Gior)
 - [ ] Cuotas para ventas al crédito (SUNAT exige monto y fecha de cada cuota)
-- [ ] Detracciones, retenciones, percepciones e ICBPER
+- [x] Detracciones (falta validar con contador y en la demo de Gior)
+- [ ] Retenciones, percepciones e ICBPER
 - [ ] Envío del comprobante por correo/WhatsApp al cliente
 - [ ] Reporte de ventas en Excel / registro de ventas para el contador
 - [ ] Registro de Compras (PLE/SIRE) e IGV de compras en reportes

@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\TipoComprobante;
 use App\Enums\TipoDocumentoIdentidad;
+use App\Filament\Resources\Comprobantes\Pages\CreateComprobante;
 use App\Http\Controllers\ImprimirComprobanteController;
 use App\Models\Comprobante;
 use App\Models\Empresa;
@@ -18,6 +19,7 @@ use Database\Seeders\DatabaseSeeder;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 /** A service with code 022 (12%) priced at S/ 1,180.00 with IGV. */
@@ -253,5 +255,46 @@ class DetraccionTest extends TestCase
         foreach (['Operación sujeta a detracción', '00-059-001280', 'S/ 135.00', 'US$ 36.00', 'US$ 264.00', 'US$ 300.00'] as $texto) {
             $this->assertStringContainsString($texto, $html);
         }
+    }
+
+    public function test_the_form_turns_it_on_by_itself_and_asks_why_when_turned_off(): void
+    {
+        $servicio = $this->servicio();
+        $cliente = $this->empresa->clientes()->where('tipo_documento', TipoDocumentoIdentidad::Ruc)->firstOrFail();
+
+        $pagina = Livewire::test(CreateComprobante::class)
+            ->set('data.tipo_comprobante', '01')
+            ->set('data.serie_id', $this->empresa->series()->where('serie', 'F001')->value('id'))
+            ->set('data.cliente_id', $cliente->id);
+        $linea = array_key_first($pagina->get('data.items'));
+
+        $pagina->set("data.items.{$linea}.producto_id", $servicio->id)
+            ->assertSet('data.sujeto_detraccion', true)
+            ->assertSet('data.detraccion_codigo', '022')
+            ->assertSee('S/ 142.00')
+            ->assertSee('S/ 1,038.00')
+            ->set('data.sujeto_detraccion', false)
+            ->call('create')
+            ->assertHasFormErrors(['detraccion_omitida_motivo'])
+            ->set('data.detraccion_omitida_motivo', 'Cliente no domiciliado')
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $c = Comprobante::query()->latest('id')->first();
+        $this->assertFalse($c->sujeto_detraccion);
+        $this->assertSame('Cliente no domiciliado', $c->detraccion_omitida_motivo);
+    }
+
+    public function test_the_form_has_no_switch_on_a_receipt_and_turns_it_off_under_the_threshold(): void
+    {
+        $pagina = Livewire::test(CreateComprobante::class)->set('data.tipo_comprobante', '03');
+        $pagina->assertDontSee('Sujeta a detracción');
+
+        $pagina->set('data.tipo_comprobante', '01');
+        $linea = array_key_first($pagina->get('data.items'));
+        $pagina->set("data.items.{$linea}.producto_id", $this->servicio()->id)
+            ->assertSet('data.sujeto_detraccion', true)
+            ->set("data.items.{$linea}.precio_unitario", '700')
+            ->assertSet('data.sujeto_detraccion', false);
     }
 }

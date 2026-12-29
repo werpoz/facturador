@@ -119,7 +119,7 @@ class DetraccionService
         return $id ? $query->find($id) : ($c->exists ? $query->where('comprobante_id', $c->id)->first() : null);
     }
 
-    private function superaMinimo(Comprobante $c): bool
+    public function superaMinimo(Comprobante $c): bool
     {
         $operacion = $this->pedido($c)?->total
             ?? (string) BigDecimal::of($c->total ?? 0)->plus($c->total_anticipos ?? 0);
@@ -129,7 +129,7 @@ class DetraccionService
     }
 
     /** @return Collection<int, string> distinct codes of the products sold */
-    private function codigos(Comprobante $c, Collection $items): Collection
+    public function codigos(Comprobante $c, Collection $items): Collection
     {
         // An advance has no products of its own: it takes them from the order
         $lineas = $c->es_anticipo ? ($this->pedido($c)?->items ?? collect()) : $items;

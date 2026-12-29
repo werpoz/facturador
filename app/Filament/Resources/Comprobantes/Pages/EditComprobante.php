@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Comprobantes\Pages;
 use App\Filament\Resources\Comprobantes\ComprobanteResource;
 use App\Filament\Resources\Comprobantes\Pages\Concerns\PreparaDatosComprobante;
 use App\Filament\Resources\Comprobantes\Pages\Concerns\PrevisualizaComprobante;
+use App\Filament\Resources\Comprobantes\Pages\Concerns\SugiereDetraccion;
 use App\Services\Facturacion\EmisionService;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
@@ -15,6 +16,7 @@ class EditComprobante extends EditRecord
 {
     use PreparaDatosComprobante;
     use PrevisualizaComprobante;
+    use SugiereDetraccion;
 
     protected static string $resource = ComprobanteResource::class;
 
