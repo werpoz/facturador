@@ -9,6 +9,7 @@ use App\Models\Comprobante;
 use App\Models\ComprobanteItem;
 use App\Models\Cuota;
 use App\Services\Facturacion\CalculadoraTotales;
+use Brick\Math\BigDecimal;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use Filament\Support\Enums\Width;
@@ -54,6 +55,20 @@ trait PrevisualizaComprobante
                 : ComprobanteForm::calcularItem($item),
         )));
 
+        $totales = $calculadora->calcularTotales($items->map(fn (ComprobanteItem $item) => [
+            'tipo_afectacion_igv' => $item->tipo_afectacion_igv,
+            'valor_venta' => $item->valor_venta,
+            'igv' => $item->igv,
+            'total' => $item->total,
+        ])->all());
+        $anticipos = $this->record?->anticiposAplicados()->with('anticipo')->get() ?? collect();
+        foreach ($anticipos as $a) {
+            $campo = ['10' => 'op_gravadas', '20' => 'op_exoneradas', '30' => 'op_inafectas'][$a->tipo_afectacion_igv->value];
+            foreach ([$campo => $a->valor, 'igv' => $a->igv, 'total' => $a->total] as $clave => $menos) {
+                $totales[$clave] = (string) BigDecimal::of($totales[$clave])->minus($menos)->toScale(2);
+            }
+        }
+
         $cuotas = $data['forma_pago'] === 'Credito'
             ? collect($data['cuotas'] ?? [])->map(fn (array $cuota) => new Cuota($cuota))->sortBy('fecha')->values()
             : collect();
@@ -68,17 +83,14 @@ trait PrevisualizaComprobante
             'motivo_descripcion' => $data['motivo_descripcion'] ?? null,
             'observaciones' => $data['observaciones'] ?? null,
             'estado' => EstadoComprobante::Borrador,
-        ] + $calculadora->calcularTotales($items->map(fn (ComprobanteItem $item) => [
-            'tipo_afectacion_igv' => $item->tipo_afectacion_igv,
-            'valor_venta' => $item->valor_venta,
-            'igv' => $item->igv,
-            'total' => $item->total,
-        ])->all()));
+            'es_anticipo' => (bool) $this->record?->es_anticipo,
+        ] + $totales);
 
         $comprobante->setRelation('empresa', $empresa);
         $comprobante->setRelation('cliente', $empresa->clientes()->findOrFail($data['cliente_id']));
         $comprobante->setRelation('serieRelacion', $serie);
         $comprobante->setRelation('items', $items);
+        $comprobante->setRelation('anticiposAplicados', $anticipos);
         $comprobante->setRelation('cuotas', $cuotas);
         $comprobante->setRelation('referencia', $serie->tipo_comprobante->esNota()
             ? $empresa->comprobantes()->find($data['comprobante_referencia_id'] ?? null)

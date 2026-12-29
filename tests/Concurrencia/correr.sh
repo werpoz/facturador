@@ -90,6 +90,16 @@ en_paralelo tests/Concurrencia/corregir_en_paralelo.php corregir "$ID"
 sin_errores
 php tests/Concurrencia/corregir_en_paralelo.php contar "$ID" || FALLAS=$((FALLAS + 1))
 
+echo "8. 8 procesos emiten facturas distintas que descuentan el mismo anticipo"
+reiniciar
+IDS="$(php tests/Concurrencia/anticipo_en_paralelo.php preparar)"
+rm -f "$TMP"/p_*.log
+pids=()
+for ID in $IDS; do php tests/Concurrencia/anticipo_en_paralelo.php emitir "$ID" > "$TMP/p_$ID.log" 2>&1 & pids+=("$!"); done
+for pid in "${pids[@]}"; do wait "$pid" || true; done
+sin_errores
+php tests/Concurrencia/anticipo_en_paralelo.php contar $IDS || FALLAS=$((FALLAS + 1))
+
 echo
 if [ "$FALLAS" -eq 0 ]; then echo "Concurrencia: todo correcto."; else echo "Concurrencia: $FALLAS verificación(es) fallaron."; fi
 exit "$FALLAS"

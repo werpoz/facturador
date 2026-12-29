@@ -12,6 +12,7 @@ use App\Models\Empresa;
 use App\Models\Pedido;
 use App\Models\Producto;
 use App\Services\Facturacion\CalculadoraTotales;
+use App\Services\Facturacion\EmisionService;
 use App\Services\Inventario\Reservas;
 use App\Services\Inventario\StockService;
 use App\Services\Ventas\BorradorComprobante;
@@ -97,7 +98,8 @@ class PedidoService
             $comprobante = $this->borrador->crear($empresa, $p->cliente_id, $p->moneda, $serie, $p->items);
             $p->update(['comprobante_id' => $comprobante->id]);
 
-            return $comprobante;
+            // Now that the order points to the draft, its advances can be deducted
+            return app(EmisionService::class)->recalcular($comprobante);
         });
     }
 

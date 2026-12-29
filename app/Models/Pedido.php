@@ -96,6 +96,11 @@ class Pedido extends Model
         return $this->hasMany(PedidoItem::class)->orderBy('orden')->orderBy('id');
     }
 
+    public function anticipos(): HasMany
+    {
+        return $this->hasMany(Comprobante::class, 'pedido_anticipo_id')->orderBy('id');
+    }
+
     /** PED-000123 */
     public function getCodigoAttribute(): string
     {
@@ -127,7 +132,9 @@ class Pedido extends Model
     public function anulable(): bool
     {
         return $this->estado === EstadoPedido::Pendiente
-            && ($this->comprobante_id === null || $this->comprobante->estado === EstadoComprobante::Rechazado);
+            && ($this->comprobante_id === null || $this->comprobante->estado === EstadoComprobante::Rechazado)
+            // Money already invoiced as an advance has to be credited or deducted first
+            && ! $this->anticipos()->whereNotIn('estado', [EstadoComprobante::Rechazado, EstadoComprobante::Anulado])->exists();
     }
 
     public function convertidaEn(): ?string

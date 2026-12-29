@@ -181,7 +181,7 @@ class GiorDocumento
 
     public function construir(Comprobante $c): array
     {
-        $c->loadMissing(['empresa', 'cliente', 'items', 'referencia', 'serieRelacion.sucursal']);
+        $c->loadMissing(['empresa', 'cliente', 'items', 'anticiposAplicados.anticipo', 'referencia', 'serieRelacion.sucursal']);
 
         $esNota = $c->tipo_comprobante->esNota();
         $cliente = $c->datosCliente();
@@ -206,11 +206,14 @@ class GiorDocumento
         ];
 
         if (! $esNota) {
-            $valorVenta = BigDecimal::of($c->op_gravadas)->plus($c->op_exoneradas)->plus($c->op_inafectas);
+            // With advances, the sale value and subtotal stay whole; only the base, IGV and total are reduced
+            $valorVenta = BigDecimal::of($c->op_gravadas)->plus($c->op_exoneradas)->plus($c->op_inafectas)
+                ->plus($c->anticiposAplicados->reduce(fn (BigDecimal $s, $a) => $s->plus($a->valor), BigDecimal::zero()));
             $documento += [
                 'tipo_operacion' => '0101', // venta interna
                 'total_valor_venta' => $this->monto($valorVenta),
-                'subtotal_venta' => $this->monto($c->total),
+                'subtotal_venta' => $this->monto(BigDecimal::of($c->total)->plus($c->total_anticipos ?? 0)),
+                ...$this->anticipos($c),
             ];
 
             if ($c->forma_pago === 'Credito' && $c->fecha_vencimiento) {
@@ -226,6 +229,44 @@ class GiorDocumento
 
         // Lo que no tiene valor se omite: Gior valida los campos que llegan, no los que faltan
         return array_filter($documento, fn ($v) => $v !== null && $v !== '');
+    }
+
+    /**
+     * Advances deducted on this document (SUNAT catalogue 53: 04 taxed, 05 exempt, 06 unaffected).
+     * `monto` carries the tax; the global discount does not.
+     */
+    private function anticipos(Comprobante $c): array
+    {
+        if ($c->anticiposAplicados->isEmpty()) {
+            return [];
+        }
+
+        $descuentos = [];
+        foreach ($c->anticiposAplicados->groupBy(fn ($a) => $a->tipo_afectacion_igv->value) as $tipo => $filas) {
+            $monto = $filas->reduce(fn (BigDecimal $s, $a) => $s->plus($a->valor), BigDecimal::zero());
+            $base = $c->items->filter(fn (ComprobanteItem $i) => $i->tipo_afectacion_igv->value === (string) $tipo)
+                ->reduce(fn (BigDecimal $s, ComprobanteItem $i) => $s->plus($i->valor_venta), BigDecimal::zero());
+
+            $descuentos[] = [
+                'indicador_cargo_descuento' => false,
+                'codigo_cargo_descuento' => ['10' => '04', '20' => '05', '30' => '06'][(string) $tipo],
+                'factor_cargo_descuento' => (string) $monto->dividedBy($base, 5, RoundingMode::HalfUp),
+                'monto_cargo_descuento' => $this->monto($monto),
+                'monto_base_cargo_descuento' => $this->monto($base),
+            ];
+        }
+
+        return [
+            'cargos_descuentos' => $descuentos,
+            'anticipos' => $c->anticiposAplicados->map(fn ($a) => [
+                'monto' => $this->monto($a->total),
+                'fecha_pago' => $a->anticipo->fecha_emision->format('Y-m-d'),
+                'numeracion' => $a->anticipo->numero,
+                'tipo_documento' => $a->anticipo->tipo_comprobante->value === '01' ? '02' : '03',
+                'numero_ruc_emisor' => $c->empresa->ruc,
+            ])->all(),
+            'total_anticipos' => $this->monto($c->total_anticipos),
+        ];
     }
 
     /** Emisor: los datos de la empresa y el local (sucursal) desde el que se emite. */

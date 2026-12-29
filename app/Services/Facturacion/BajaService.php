@@ -11,6 +11,7 @@ use App\Jobs\EnviarBajaJob;
 use App\Models\Bitacora;
 use App\Models\Comprobante;
 use App\Models\ComunicacionBaja;
+use App\Services\Ventas\AnticipoService;
 use App\Support\Permisos;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -43,6 +44,7 @@ class BajaService
 
         return match (true) {
             $c->correlativo === null => 'Todavía no se emitió.',
+            $c->es_anticipo && app(AnticipoService::class)->usadoEn($c) !== null => 'Este anticipo ya se descontó en la factura final.',
             $c->tipo_comprobante->esNota() && ! $esDeFactura => 'Las notas de boletas todavía no se pueden anular desde aquí.',
             ! $esDeFactura && $c->tipo_comprobante !== TipoComprobante::Boleta => 'Este tipo de comprobante no admite baja.',
             ! in_array($c->estado, [EstadoComprobante::Aceptado, EstadoComprobante::Observado], true) => 'Solo se puede dar de baja un comprobante aceptado por SUNAT.',
@@ -85,7 +87,11 @@ class BajaService
             throw ValidationException::withMessages(['motivo' => 'Escribe el motivo de la baja (entre 4 y 250 caracteres).']);
         }
 
-        $baja = DB::transaction(function () use ($comprobante, $motivo, $userId) {
+        $anticipos = app(AnticipoService::class);
+        $pedidos = $anticipos->pedidosImplicados($comprobante);
+
+        $baja = DB::transaction(function () use ($comprobante, $motivo, $userId, $anticipos, $pedidos) {
+            $anticipos->bloquearPedidos($pedidos); // an advance cannot be voided while it is being deducted
             // Con el comprobante bloqueado, dos clics no crean dos bajas
             $c = Comprobante::query()->lockForUpdate()->findOrFail($comprobante->id);
 

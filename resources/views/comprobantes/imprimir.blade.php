@@ -107,11 +107,15 @@
             @if ($c->op_inafectas > 0)<tr><td>Op. inafectas</td><td class="num">{{ $s }} {{ $f($c->op_inafectas) }}</td></tr>@endif
             @if ($c->op_gratuitas > 0)<tr><td>Op. gratuitas</td><td class="num">{{ $s }} {{ $f($c->op_gratuitas) }}</td></tr>@endif
             <tr><td>IGV</td><td class="num">{{ $s }} {{ $f($c->igv) }}</td></tr>
+            @foreach ($c->anticiposAplicados as $a)
+                <tr><td>Anticipo {{ $a->anticipo->numero }}<br><small>ya descontado</small></td><td class="num">- {{ $s }} {{ $f($a->total) }}</td></tr>
+            @endforeach
             <tr class="total"><td>TOTAL</td><td class="num">{{ $s }} {{ $f($c->total) }}</td></tr>
         </table>
     </div>
 
     <div class="letras">{{ $letras }}</div>
+    @if ($c->es_anticipo)<div class="letras">PAGO ANTICIPADO</div>@endif
     @if ($c->cronograma()->isNotEmpty())
         <table>
             <thead><tr><th>Cuota</th><th>Vence</th><th class="num">Importe</th></tr></thead>

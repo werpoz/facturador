@@ -4,6 +4,7 @@ namespace App\Services\Facturacion;
 
 use App\Enums\EstadoComprobante;
 use App\Enums\Permiso;
+use App\Enums\TipoAfectacionIgv;
 use App\Enums\TipoComprobante;
 use App\Enums\TipoDocumentoIdentidad;
 use App\Events\ComprobanteAceptado;
@@ -20,6 +21,7 @@ use App\Models\Producto;
 use App\Models\Venta;
 use App\Services\Inventario\StockService;
 use App\Services\Plataforma\ControlPlan;
+use App\Services\Ventas\AnticipoService;
 use App\Services\Ventas\VentaService;
 use App\Support\Permisos;
 use Brick\Math\BigDecimal;
@@ -51,11 +53,39 @@ class EmisionService
                 $items[] = ['tipo_afectacion_igv' => $item->tipo_afectacion_igv] + $calculo;
             }
 
-            $comprobante->update($this->calculadora->calcularTotales($items));
+            app(AnticipoService::class)->sincronizar($comprobante);
+            $comprobante->update($this->descontarAnticipos($comprobante, $this->calculadora->calcularTotales($items)));
             $this->ordenarCuotas($comprobante);
 
             return $comprobante->refresh();
         });
+    }
+
+    /**
+     * The advances come off the taxable base, the IGV and the total: what is left is what the client pays.
+     *
+     * @param  array<string, string>  $totales
+     * @return array<string, string>
+     */
+    private function descontarAnticipos(Comprobante $comprobante, array $totales): array
+    {
+        $aplicados = $comprobante->anticiposAplicados()->get();
+        $resta = fn (string $monto, BigDecimal $menos) => (string) BigDecimal::of($monto)->minus($menos)->toScale(2);
+        $suma = fn ($filas, string $campo) => $filas->reduce(fn (BigDecimal $s, $a) => $s->plus($a->{$campo}), BigDecimal::zero());
+
+        foreach ($aplicados->groupBy(fn ($a) => $a->tipo_afectacion_igv->value) as $tipo => $filas) {
+            $campo = match (TipoAfectacionIgv::from((string) $tipo)) {
+                TipoAfectacionIgv::Gravado => 'op_gravadas',
+                TipoAfectacionIgv::Exonerado => 'op_exoneradas',
+                default => 'op_inafectas',
+            };
+            $totales[$campo] = $resta($totales[$campo], $suma($filas, 'valor'));
+        }
+        $totales['igv'] = $resta($totales['igv'], $suma($aplicados, 'igv'));
+        $totales['total'] = $resta($totales['total'], $suma($aplicados, 'total'));
+        $totales['total_anticipos'] = (string) $suma($aplicados, 'total')->toScale(2);
+
+        return $totales;
     }
 
     /** Instalments only exist on credit sales, and the last one is the due date of the document. */
@@ -93,8 +123,12 @@ class EmisionService
         //  - nadie puede editarlo entre la validación y la numeración;
         //  - si la base reintenta por un bloqueo, cada intento parte de datos frescos
         //    (nunca reutiliza un número de un intento anterior que se deshizo).
-        $emitido = DB::transaction(function () use ($comprobante) {
+        $anticipos = app(AnticipoService::class);
+        $pedidos = $anticipos->pedidosImplicados($comprobante);
+
+        $emitido = DB::transaction(function () use ($comprobante, $anticipos, $pedidos) {
             app(ControlPlan::class)->bloquear($comprobante->empresa_id); // primero: ver ControlPlan::bloquear
+            $anticipos->bloquearPedidos($pedidos); // enseguida, por la misma razón
 
             /** @var Comprobante $c */
             $c = Comprobante::query()->lockForUpdate()->findOrFail($comprobante->id);
@@ -446,6 +480,11 @@ class EmisionService
             }
         }
 
+        // Only when numbering it: afterwards the advances are frozen with the document
+        if (! $c->correlativo && ! $tipo->esNota()) {
+            $errores += app(AnticipoService::class)->errores($c);
+        }
+
         // ── Ítems ──
         if ($c->items->isEmpty()) {
             $errores['items'] = 'El comprobante debe tener al menos un ítem.';
@@ -520,6 +559,9 @@ class EmisionService
                 }
                 if ($ref->moneda !== $c->moneda) {
                     $errores['moneda'] = 'La nota debe estar en la misma moneda que el comprobante de referencia.';
+                }
+                if ($ref->es_anticipo && app(AnticipoService::class)->usadoEn($ref)) {
+                    $errores['comprobante_referencia_id'] = 'Este anticipo ya se descontó en la factura final: no admite notas.';
                 }
                 if ($tipo === TipoComprobante::NotaCredito) {
                     $saldo = $this->saldoAcreditable($ref, excluir: $c);

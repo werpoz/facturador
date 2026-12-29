@@ -53,8 +53,8 @@ class ComprobanteForm
                 DatePicker::make('primera')->label('Vence la primera')->default(fn () => today()->addMonthNoOverflow()->toDateString())
                     ->minDate(fn () => today()->addDay())->required(),
             ])
-            ->action(function (array $data, Get $get, Set $set) {
-                $total = BigDecimal::of((string) self::totales($get)['total'])->toScale(2, RoundingMode::HalfUp);
+            ->action(function (array $data, Get $get, Set $set, ?Comprobante $record) {
+                $total = BigDecimal::of((string) self::totales($get, $record)['total'])->toScale(2, RoundingMode::HalfUp);
                 $numero = (int) $data['numero'];
                 $parte = $total->dividedBy($numero, 2, RoundingMode::Down);
                 $cuotas = [];
@@ -161,20 +161,23 @@ class ComprobanteForm
                     ->extraAttributes(['class' => 'qf-totales qf-al-final'])
                     ->schema([
                         TextEntry::make('resumen_gravadas')->inlineLabel()->label('Gravadas')
-                            ->state(fn (Get $get) => self::monto($get, 'op_gravadas')),
+                            ->state(fn (Get $get, ?Comprobante $record) => self::monto($get, 'op_gravadas', $record)),
                         TextEntry::make('resumen_exoneradas')->inlineLabel()->label('Exoneradas')
-                            ->state(fn (Get $get) => self::monto($get, 'op_exoneradas'))
+                            ->state(fn (Get $get, ?Comprobante $record) => self::monto($get, 'op_exoneradas', $record))
                             ->visible(fn (Get $get) => self::totales($get)['op_exoneradas'] > 0),
                         TextEntry::make('resumen_inafectas')->inlineLabel()->label('Inafectas')
-                            ->state(fn (Get $get) => self::monto($get, 'op_inafectas'))
+                            ->state(fn (Get $get, ?Comprobante $record) => self::monto($get, 'op_inafectas', $record))
                             ->visible(fn (Get $get) => self::totales($get)['op_inafectas'] > 0),
                         TextEntry::make('resumen_gratuitas')->inlineLabel()->label('Gratuitas')
-                            ->state(fn (Get $get) => self::monto($get, 'op_gratuitas'))
+                            ->state(fn (Get $get, ?Comprobante $record) => self::monto($get, 'op_gratuitas', $record))
                             ->visible(fn (Get $get) => self::totales($get)['op_gratuitas'] > 0),
                         TextEntry::make('resumen_igv')->inlineLabel()->label('IGV ('.((float) config('facturacion.igv') * 100).'%)')
-                            ->state(fn (Get $get) => self::monto($get, 'igv')),
+                            ->state(fn (Get $get, ?Comprobante $record) => self::monto($get, 'igv', $record)),
+                        TextEntry::make('resumen_anticipos')->inlineLabel()->label('Anticipos descontados')
+                            ->state(fn (?Comprobante $record) => '- '.number_format((float) $record?->total_anticipos, 2))
+                            ->visible(fn (?Comprobante $record) => (float) $record?->total_anticipos > 0),
                         TextEntry::make('resumen_total')->inlineLabel()->label('TOTAL')
-                            ->state(fn (Get $get) => self::monto($get, 'total'))
+                            ->state(fn (Get $get, ?Comprobante $record) => self::monto($get, 'total', $record))
                             ->size('lg')
                             ->weight('bold')
                             ->color('primary'),
@@ -416,7 +419,7 @@ class ComprobanteForm
     }
 
     /** Totales en vivo del formulario (lo definitivo se recalcula en el servidor al guardar). */
-    public static function totales(Get $get): array
+    public static function totales(Get $get, ?Comprobante $record = null): array
     {
         $calc = app(CalculadoraTotales::class);
         $items = [];
@@ -430,12 +433,22 @@ class ComprobanteForm
                 + $calc->calcularItem($item['cantidad'] ?? 0, $item['precio_unitario'] ?? 0, $afectacion);
         }
 
-        return $calc->calcularTotales($items);
+        $totales = $calc->calcularTotales($items);
+
+        // Advances already deducted on the saved draft
+        foreach ($record?->anticiposAplicados ?? [] as $a) {
+            $campo = ['10' => 'op_gravadas', '20' => 'op_exoneradas', '30' => 'op_inafectas'][$a->tipo_afectacion_igv->value];
+            foreach ([$campo => $a->valor, 'igv' => $a->igv, 'total' => $a->total] as $clave => $menos) {
+                $totales[$clave] = (string) BigDecimal::of($totales[$clave])->minus($menos)->toScale(2);
+            }
+        }
+
+        return $totales;
     }
 
-    public static function monto(Get $get, string $clave): string
+    public static function monto(Get $get, string $clave, ?Comprobante $record = null): string
     {
-        return self::simbolo($get).' '.number_format((float) self::totales($get)[$clave], 2);
+        return self::simbolo($get).' '.number_format((float) self::totales($get, $record)[$clave], 2);
     }
 
     private static function simbolo(Get $get, string $prefijo = ''): string

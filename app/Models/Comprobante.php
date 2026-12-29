@@ -114,6 +114,18 @@ class Comprobante extends Model
         return mb_strtolower($this->tipo_comprobante->getLabel()).' '.$this->numero;
     }
 
+    /** Advances deducted on this document. */
+    public function anticiposAplicados(): HasMany
+    {
+        return $this->hasMany(AnticipoAplicacion::class)->orderBy('anticipo_id');
+    }
+
+    /** The order this advance was collected for. */
+    public function pedidoAnticipo(): BelongsTo
+    {
+        return $this->belongsTo(Pedido::class, 'pedido_anticipo_id');
+    }
+
     public function cuotas(): HasMany
     {
         return $this->hasMany(Cuota::class)->orderBy('fecha')->orderBy('id');
@@ -149,7 +161,7 @@ class Comprobante extends Model
     /** Born from a quote or an order: the prices were already agreed with the client. */
     public function tienePreciosPactados(): bool
     {
-        return $this->cotizacion !== null || $this->pedido !== null;
+        return $this->es_anticipo || $this->cotizacion !== null || $this->pedido !== null;
     }
 
     public function cotizacion(): HasOne
@@ -164,7 +176,7 @@ class Comprobante extends Model
         'op_gravadas', 'op_exoneradas', 'op_inafectas', 'op_gratuitas', 'igv_gratuitas', 'igv', 'total',
         'estado', 'sunat_codigo', 'sunat_mensaje', 'hash',
         'enlace_pdf', 'enlace_xml', 'enlace_cdr', 'intentos_envio', 'enviado_at',
-        'observaciones', 'user_id', 'clave_venta', 'simulado', 'alertado_at', 'revision_at', 'emitido_at',
+        'observaciones', 'user_id', 'clave_venta', 'es_anticipo', 'pedido_anticipo_id', 'total_anticipos', 'simulado', 'alertado_at', 'revision_at', 'emitido_at',
         'cliente_tipo_documento', 'cliente_numero_documento', 'cliente_razon_social', 'cliente_direccion',
     ];
 
@@ -182,6 +194,8 @@ class Comprobante extends Model
             'alertado_at' => 'datetime',
             'revision_at' => 'datetime',
             'simulado' => 'boolean',
+            'es_anticipo' => 'boolean',
+            'total_anticipos' => 'decimal:2',
             'op_gravadas' => 'decimal:2',
             'op_exoneradas' => 'decimal:2',
             'op_inafectas' => 'decimal:2',

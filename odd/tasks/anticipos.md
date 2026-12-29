@@ -16,9 +16,9 @@ Approved design: advances hang from the order; document `total` is the amount to
 
 ## Tasks
 
-- T1 (S3, S4) inline: require instalments. Pending.
-- T2 (S1) inline: advance documents from an order. Pending.
-- T3 (S2, S4, S5, S6) inline: deduction on the final document, provider JSON, print, concurrency. Pending.
+- T1 (S3, S4) inline: require instalments. Done, bb28285; 427 tests passed.
+- T2 (S1) inline: advance documents from an order. Done with T3.
+- T3 (S2, S4, S5, S6) inline: deduction, provider JSON, print, concurrency. Done; AnticipoTest RED 10, then 438 passed; MySQL concurrency 8/8 (first run: the same advance was used by 8 invoices until orders were locked before any read).
 
 ## Log
 

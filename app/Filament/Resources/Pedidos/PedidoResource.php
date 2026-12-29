@@ -14,6 +14,7 @@ use App\Filament\Resources\Pedidos\Pages\ListPedidos;
 use App\Filament\Resources\Pedidos\Pages\ViewPedido;
 use App\Models\Pedido;
 use App\Services\Pedidos\PedidoService;
+use App\Services\Ventas\AnticipoService;
 use App\Support\Permisos;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -21,6 +22,7 @@ use Filament\Actions\ActionGroup;
 use Filament\Actions\ViewAction;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\ToggleButtons;
 use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
@@ -100,6 +102,12 @@ class PedidoResource extends Resource
                     ->url(fn (Pedido $record) => $record->comprobante ? ComprobanteResource::getUrl('view', ['record' => $record->comprobante]) : null),
                 TextEntry::make('observaciones')->label('Condiciones')->placeholder('—')->columnSpanFull(),
             ]),
+            Section::make('Anticipos')
+                ->visible(fn (Pedido $record) => $record->anticipos()->exists())
+                ->schema([
+                    TextEntry::make('lista_anticipos')->hiddenLabel()->listWithLineBreaks()
+                        ->state(fn (Pedido $record) => $record->anticipos->map(fn ($a) => "{$a->numero} · {$record->moneda->simbolo()} {$a->total} · {$a->estado->getLabel()}")->all()),
+                ]),
             Section::make('Detalle')->schema([
                 RepeatableEntry::make('items')->hiddenLabel()->columns(4)->schema([
                     TextEntry::make('descripcion')->label('Descripción'),
@@ -148,27 +156,32 @@ class PedidoResource extends Resource
                 ->visible(fn (Pedido $record) => $record->convertible() && self::canCreate())
                 ->modalDescription('Se creará un borrador con los precios del pedido para que lo revises antes de emitir.')
                 ->modalSubmitActionLabel('Crear borrador')
-                ->schema([
-                    ToggleButtons::make('tipo_comprobante')
-                        ->label('Tipo')
-                        ->inline()
-                        ->options(fn () => [TipoComprobante::Boleta->value => TipoComprobante::Boleta->getLabel()]
-                            + (Filament::getTenant()->permiteFacturas() ? [TipoComprobante::Factura->value => TipoComprobante::Factura->getLabel()] : []))
-                        ->default(TipoComprobante::Boleta->value)
-                        ->required()
-                        ->live()
-                        ->afterStateUpdated(fn (Set $set, $state) => $set('serie_id', ComprobanteForm::serieDefecto(self::tipo($state)))),
-                    Select::make('serie_id')
-                        ->label('Serie')
-                        ->options(fn (Get $get) => ComprobanteForm::series(self::tipo($get('tipo_comprobante'))))
-                        ->default(fn () => ComprobanteForm::serieDefecto(TipoComprobante::Boleta))
-                        ->required(),
-                ])
+                ->schema(self::camposDeComprobante())
                 ->action(function (Pedido $record, array $data, Action $action) {
                     try {
                         $borrador = app(PedidoService::class)->convertir($record, self::tipo($data['tipo_comprobante']), (int) $data['serie_id']);
                     } catch (ValidationException $e) {
                         Notification::make()->danger()->title('No se pudo convertir')->body(collect($e->errors())->flatten()->implode(' '))->send();
+                        $action->halt();
+                    }
+                    $action->redirect(ComprobanteResource::getUrl('edit', ['record' => $borrador]));
+                }),
+            Action::make('anticipo')
+                ->label('Registrar anticipo')
+                ->icon(Heroicon::OutlinedBanknotes)
+                ->color('gray')
+                ->visible(fn (Pedido $record) => $record->convertible() && self::canCreate())
+                ->modalDescription('Se creará el borrador del comprobante por el adelanto. El pedido sigue pendiente hasta la factura final.')
+                ->modalSubmitActionLabel('Crear borrador')
+                ->schema([
+                    ...self::camposDeComprobante(),
+                    TextInput::make('monto')->label('Monto cobrado (con IGV)')->numeric()->minValue(0.01)->required(),
+                ])
+                ->action(function (Pedido $record, array $data, Action $action) {
+                    try {
+                        $borrador = app(AnticipoService::class)->crear($record, self::tipo($data['tipo_comprobante']), (int) $data['serie_id'], $data['monto']);
+                    } catch (ValidationException $e) {
+                        Notification::make()->danger()->title('No se pudo crear el anticipo')->body(collect($e->errors())->flatten()->implode(' '))->send();
                         $action->halt();
                     }
                     $action->redirect(ComprobanteResource::getUrl('edit', ['record' => $borrador]));
@@ -188,6 +201,27 @@ class PedidoResource extends Resource
                         $action->halt();
                     }
                 }),
+        ];
+    }
+
+    /** @return array<int, ToggleButtons|Select> */
+    private static function camposDeComprobante(): array
+    {
+        return [
+            ToggleButtons::make('tipo_comprobante')
+                ->label('Tipo')
+                ->inline()
+                ->options(fn () => [TipoComprobante::Boleta->value => TipoComprobante::Boleta->getLabel()]
+                    + (Filament::getTenant()->permiteFacturas() ? [TipoComprobante::Factura->value => TipoComprobante::Factura->getLabel()] : []))
+                ->default(TipoComprobante::Boleta->value)
+                ->required()
+                ->live()
+                ->afterStateUpdated(fn (Set $set, $state) => $set('serie_id', ComprobanteForm::serieDefecto(self::tipo($state)))),
+            Select::make('serie_id')
+                ->label('Serie')
+                ->options(fn (Get $get) => ComprobanteForm::series(self::tipo($get('tipo_comprobante'))))
+                ->default(fn () => ComprobanteForm::serieDefecto(TipoComprobante::Boleta))
+                ->required(),
         ];
     }
 
