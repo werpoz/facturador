@@ -10,6 +10,7 @@ use App\Filament\Resources\Comprobantes\ComprobanteResource;
 use App\Filament\Resources\Ventas\Pages\ListVentas;
 use App\Filament\Resources\Ventas\Pages\ViewVenta;
 use App\Models\Comprobante;
+use App\Models\Pago;
 use App\Models\Venta;
 use App\Support\Permisos;
 use BackedEnum;
@@ -76,7 +77,7 @@ class VentaResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn (Builder $query) => $query->with(['cliente', 'principal']))
+            ->modifyQueryUsing(fn (Builder $query) => $query->with(['cliente', 'principal.cuotas', 'pagos']))
             ->columns([
                 TextColumn::make('fecha')->date('d/m/Y')->sortable()->visibleFrom('md'),
                 TextColumn::make('resumen')
@@ -102,11 +103,18 @@ class VentaResource extends Resource
                     ->getStateUsing(fn (Venta $record) => $record->acreditado > 0 ? $record->acreditado : null),
                 TextColumn::make('neto')->label('Neto')->weight('bold')
                     ->money(fn (Venta $record) => $record->moneda->value, locale: 'es_PE')->alignEnd()->sortable(),
+                TextColumn::make('saldo')->label('Saldo')->alignEnd()->placeholder('-')
+                    ->getStateUsing(fn (Venta $record) => $record->saldo()->isPositive() ? (string) $record->saldo() : null)
+                    ->money(fn (Venta $record) => $record->moneda->value, locale: 'es_PE')
+                    ->color(fn (Venta $record) => $record->tieneCuotasVencidas() ? 'danger' : 'warning')
+                    ->description(fn (Venta $record) => $record->tieneCuotasVencidas() ? 'Vencida' : null),
                 TextColumn::make('estado')->badge(),
             ])
             ->defaultSort('id', 'desc')
             ->filters([
                 SelectFilter::make('estado')->options(EstadoVenta::class)->multiple(),
+                Filter::make('por_cobrar')->label('Por cobrar')->toggle()
+                    ->query(fn (Builder $query) => $query->porCobrar()),
                 Filter::make('fecha')
                     ->schema([DatePicker::make('desde'), DatePicker::make('hasta')])
                     ->query(fn (Builder $query, array $data) => $query
@@ -143,11 +151,47 @@ class VentaResource extends Resource
                         ->visible(fn (Venta $record) => $record->debitado > 0),
                     TextEntry::make('neto')->label('NETO')->money($money, locale: 'es_PE')->inlineLabel()
                         ->size('lg')->weight('bold')->color('primary'),
-                    TextEntry::make('pagos')->label('Cobrado con')->inlineLabel()
-                        ->visible(fn (Venta $record) => $record->pagos->isNotEmpty())
-                        ->state(fn (Venta $record) => $record->pagos
-                            ->map(fn ($p) => $p->medio->getLabel().($p->vuelto > 0 ? ' (vuelto S/ '.number_format((float) $p->vuelto, 2).')' : ''))
-                            ->join(', ')),
+                    TextEntry::make('pagado')->label('Pagado')->inlineLabel()
+                        ->state(fn (Venta $record) => (string) $record->pagado())->money($money, locale: 'es_PE')
+                        ->visible(fn (Venta $record) => $record->porCobrar()),
+                    TextEntry::make('saldo')->label('SALDO')->inlineLabel()->weight('bold')->color('warning')
+                        ->state(fn (Venta $record) => (string) $record->saldo())->money($money, locale: 'es_PE')
+                        ->visible(fn (Venta $record) => $record->porCobrar()),
+                ]),
+
+            Section::make('Cuotas')
+                ->columnSpanFull()
+                ->visible(fn (Venta $record) => $record->cuotas()->isNotEmpty())
+                ->schema([
+                    TextEntry::make('cronograma')
+                        ->hiddenLabel()
+                        ->listWithLineBreaks()
+                        ->state(fn (Venta $record) => $record->cuotas()->map(fn (array $c) => sprintf(
+                            'Cuota %d · vence %s · %s %s · %s',
+                            $c['numero'], $c['fecha']->format('d/m/Y'), $record->moneda->value, $c['monto'],
+                            match (true) {
+                                (float) $c['saldo'] === 0.0 => 'pagada',
+                                $c['vencida'] => "VENCIDA, falta {$c['saldo']}",
+                                default => "falta {$c['saldo']}",
+                            },
+                        ))->all()),
+                ]),
+
+            Section::make('Pagos')
+                ->columnSpanFull()
+                ->visible(fn (Venta $record) => $record->pagos->isNotEmpty())
+                ->schema([
+                    TextEntry::make('lista_pagos')
+                        ->hiddenLabel()
+                        ->listWithLineBreaks()
+                        ->state(fn (Venta $record) => $record->pagos->map(fn (Pago $p) => collect([
+                            $p->fechaPago()->format('d/m/Y'),
+                            $p->medio->getLabel(),
+                            $record->moneda->value.' '.$p->monto,
+                            $p->referencia,
+                            $p->vuelto > 0 ? "vuelto {$p->vuelto}" : null,
+                            $p->anulado_at ? 'ANULADO' : null,
+                        ])->filter()->join(' · '))->all()),
                 ]),
 
             Section::make('Comprobantes de esta venta')

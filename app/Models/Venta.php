@@ -2,11 +2,16 @@
 
 namespace App\Models;
 
+use App\Enums\EstadoComprobante;
 use App\Enums\EstadoVenta;
 use App\Enums\Moneda;
+use Brick\Math\BigDecimal;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 
 class Venta extends Model
 {
@@ -53,6 +58,85 @@ class Venta extends Model
     public function pagos(): HasMany
     {
         return $this->hasMany(Pago::class)->orderBy('id');
+    }
+
+    /** Payments that count: voided ones are only history. */
+    public function pagosVigentes(): Collection
+    {
+        return $this->pagos->whereNull('anulado_at')->values();
+    }
+
+    public function pagado(): BigDecimal
+    {
+        return $this->pagosVigentes()
+            ->reduce(fn (BigDecimal $total, Pago $pago) => $total->plus($pago->monto), BigDecimal::zero())
+            ->toScale(2);
+    }
+
+    /** A credit sale whose document is issued and still stands. */
+    public function porCobrar(): bool
+    {
+        $principal = $this->principal;
+
+        return $principal !== null
+            && $principal->forma_pago === 'Credito'
+            && $principal->correlativo !== null
+            && ! in_array($principal->estado, [EstadoComprobante::Rechazado, EstadoComprobante::Anulado], true)
+            && $this->estado !== EstadoVenta::Anulada;
+    }
+
+    public function saldo(): BigDecimal
+    {
+        $saldo = BigDecimal::of($this->neto)->minus($this->pagado());
+
+        return ($this->porCobrar() && $saldo->isPositive() ? $saldo : BigDecimal::zero())->toScale(2);
+    }
+
+    /**
+     * The schedule with what is still owed on each instalment. Payments and credit notes cover the oldest first.
+     *
+     * @return Collection<int, array{numero: int, fecha: Carbon, monto: string, saldo: string, vencida: bool}>
+     */
+    public function cuotas(): Collection
+    {
+        if (! $this->porCobrar()) {
+            return collect();
+        }
+
+        $cubierto = $this->pagado()->plus($this->acreditado);
+
+        return $this->principal->cronograma()->map(function (array $cuota, int $i) use (&$cubierto) {
+            $monto = BigDecimal::of($cuota['monto'])->toScale(2);
+            $abonado = $cubierto->isGreaterThan($monto) ? $monto : $cubierto;
+            $cubierto = $cubierto->minus($abonado);
+            $saldo = $monto->minus($abonado)->toScale(2);
+
+            return [
+                'numero' => $i + 1,
+                'fecha' => $cuota['fecha'],
+                'monto' => (string) $monto,
+                'saldo' => (string) $saldo,
+                'vencida' => $saldo->isPositive() && $cuota['fecha']->lt(today()),
+            ];
+        });
+    }
+
+    public function tieneCuotasVencidas(): bool
+    {
+        return $this->cuotas()->contains('vencida', true);
+    }
+
+    /** Sales that still owe money (SQL counterpart of saldo() > 0). */
+    public function scopePorCobrar(Builder $query): Builder
+    {
+        return $query
+            ->where('ventas.estado', '!=', EstadoVenta::Anulada)
+            ->whereHas('principal', fn (Builder $c) => $c
+                ->where('forma_pago', 'Credito')
+                ->whereNotNull('correlativo')
+                ->whereNotIn('estado', [EstadoComprobante::Rechazado, EstadoComprobante::Anulado]))
+            // Rounded: SQLite adds decimals as floating point
+            ->whereRaw('round(ventas.neto - (select coalesce(sum(monto), 0) from pagos where pagos.venta_id = ventas.id and pagos.anulado_at is null), 2) > 0');
     }
 
     /** La factura o boleta vigente de la venta */

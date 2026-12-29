@@ -126,6 +126,26 @@
             </tbody>
         </table>
     @endif
+    @php
+        // Payments belong to the sale: they are shown on its current invoice or receipt only
+        $venta = $c->venta_id && $c->venta?->comprobante_principal_id === $c->id ? $c->venta : null;
+        $pagos = $venta?->pagosVigentes() ?? collect();
+    @endphp
+    @if ($pagos->isNotEmpty())
+        <table>
+            <thead><tr><th>Pagos</th><th>Medio</th><th class="num">Importe</th></tr></thead>
+            <tbody>
+            @foreach ($pagos as $pago)
+                <tr>
+                    <td>{{ $pago->fechaPago()->format('d/m/Y') }}</td>
+                    <td>{{ $pago->medio->getLabel() }}</td>
+                    <td class="num">{{ $s }} {{ $f($pago->monto) }}</td>
+                </tr>
+            @endforeach
+            </tbody>
+        </table>
+    @endif
+    @if ($venta?->porCobrar())<div class="letras">Saldo pendiente: {{ $s }} {{ $f((string) $venta->saldo()) }}</div>@endif
     @if ($c->op_gratuitas > 0)<div class="letras">{{ $c->leyendas()['1002'] }}</div>@endif
     @if ($c->observaciones)<div class="legal">Obs.: {{ $c->observaciones }}</div>@endif
     @if ($advertencia)

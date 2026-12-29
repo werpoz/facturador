@@ -14,8 +14,8 @@ Assumptions: collections apply to credit sales only; a mistaken payment can be v
 
 ## Tasks
 
-- T1 (S1, S3) inline: instalments table, form, validation, Gior, print. Pending.
-- T2 (S2, S3) inline: payments, balance, sale screens, print. Pending.
+- T1 (S1, S3) inline: instalments table, form, validation, Gior, print. Done, cd86f08; 417 tests passed (tests written after the code).
+- T2 (S2, S3) inline: payments, balance, sale screens, print. Done; CobroVentaTest RED 8/8, then 425 tests passed.
 
 ## Log
 
