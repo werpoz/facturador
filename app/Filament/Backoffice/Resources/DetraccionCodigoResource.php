@@ -14,6 +14,7 @@ use Filament\Schemas\Schema;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 
 class DetraccionCodigoResource extends Resource
 {
@@ -42,7 +43,7 @@ class DetraccionCodigoResource extends Resource
     }
 
     // Codes are deactivated, never deleted: products and issued documents refer to them
-    public static function canDelete(\Illuminate\Database\Eloquent\Model $record): bool
+    public static function canDelete(Model $record): bool
     {
         return false;
     }
