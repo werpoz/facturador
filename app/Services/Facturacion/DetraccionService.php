@@ -121,7 +121,9 @@ class DetraccionService
 
     public function superaMinimo(Comprobante $c): bool
     {
-        $operacion = $this->pedido($c)?->total
+        // With advances the operation is the whole order; otherwise it is the document itself
+        $conAnticipos = $c->es_anticipo || BigDecimal::of($c->total_anticipos ?? 0)->isPositive();
+        $operacion = ($conAnticipos ? $this->pedido($c)?->total : null)
             ?? (string) BigDecimal::of($c->total ?? 0)->plus($c->total_anticipos ?? 0);
         $enSoles = $this->enSoles($c, $operacion);
 

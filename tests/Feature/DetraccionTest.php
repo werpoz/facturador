@@ -2,6 +2,10 @@
 
 namespace Tests\Feature;
 
+use Filament\Actions\Testing\TestAction;
+use App\Services\Ventas\VentaRapidaService;
+use App\Enums\MedioPago;
+use App\Enums\EstadoComprobante;
 use App\Enums\TipoComprobante;
 use App\Enums\TipoDocumentoIdentidad;
 use App\Filament\Resources\Comprobantes\Pages\CreateComprobante;
@@ -296,5 +300,91 @@ class DetraccionTest extends TestCase
             ->assertSet('data.sujeto_detraccion', true)
             ->set("data.items.{$linea}.precio_unitario", '700')
             ->assertSet('data.sujeto_detraccion', false);
+    }
+
+    public function test_the_point_of_sale_collects_only_the_net_amount(): void
+    {
+        $cliente = $this->empresa->clientes()->where('tipo_documento', TipoDocumentoIdentidad::Ruc)->firstOrFail();
+        $c = app(VentaRapidaService::class)->registrar($this->empresa, TipoComprobante::Factura, $cliente->id,
+            [['producto_id' => $this->servicio()->id, 'cantidad' => 1]], MedioPago::Efectivo, '1100');
+
+        $pago = $c->refresh()->venta->pagos()->sole();
+        $this->assertSame(['1038.00', '1100.00', '62.00'], [(string) $pago->monto, (string) $pago->recibido, (string) $pago->vuelto]);
+    }
+
+    public function test_a_corrected_copy_asks_for_the_exchange_rate_again(): void
+    {
+        $original = $this->emitir($this->borrador('300', ['moneda' => 'USD', 'tipo_cambio' => '3.75']));
+        $original->forceFill(['estado' => EstadoComprobante::Rechazado])->saveQuietly();
+        $this->travelTo('2026-03-20 09:00');
+
+        $this->assertNull(app(EmisionService::class)->duplicar($original->fresh())->tipo_cambio);
+    }
+
+    public function test_the_threshold_of_an_edited_order_invoice_is_its_own_total(): void
+    {
+        $servicio = $this->servicio();
+        $cliente = $this->empresa->clientes()->where('tipo_documento', TipoDocumentoIdentidad::Ruc)->firstOrFail();
+        $pedido = app(PedidoService::class)->crear($this->empresa, ['cliente_id' => $cliente->id], [$this->linea('1180', $servicio)]);
+        $c = app(PedidoService::class)->convertir($pedido, TipoComprobante::Factura, $this->empresa->series()->where('serie', 'F001')->value('id'));
+        $c->items()->first()->update(['precio_unitario' => '500']);
+        $c->update(['sujeto_detraccion' => false]);
+
+        $this->assertFalse(app(EmisionService::class)->recalcular($c)->sujeto_detraccion);
+    }
+
+    /** @return array{0: \Livewire\Features\SupportTesting\Testable, 1: list<string>} */
+    private function paginaCon(Producto ...$productos): array
+    {
+        $cliente = $this->empresa->clientes()->where('tipo_documento', TipoDocumentoIdentidad::Ruc)->firstOrFail();
+        $pagina = Livewire::test(CreateComprobante::class)
+            ->set('data.tipo_comprobante', '01')
+            ->set('data.serie_id', $this->empresa->series()->where('serie', 'F001')->value('id'))
+            ->set('data.cliente_id', $cliente->id);
+
+        foreach ($productos as $i => $producto) {
+            if ($i > 0) {
+                $pagina->callAction(TestAction::make('add')->schemaComponent('items'));
+            }
+            $linea = array_key_last($pagina->get('data.items'));
+            $pagina->set("data.items.{$linea}.producto_id", $producto->id);
+        }
+
+        return [$pagina, array_keys($pagina->get('data.items'))];
+    }
+
+    private function borrarLinea($pagina, string $linea): void
+    {
+        $pagina->callAction(TestAction::make('delete')->schemaComponent('items')->arguments(['item' => $linea]));
+    }
+
+    public function test_removing_the_only_detractable_line_turns_the_switch_off(): void
+    {
+        $sinCodigo = $this->servicio();
+        $sinCodigo->update(['detraccion_codigo' => null]);
+        [$pagina, $lineas] = $this->paginaCon($this->servicio('022'), $sinCodigo);
+
+        $this->borrarLinea($pagina, $lineas[0]);
+
+        $pagina->assertSet('data.sujeto_detraccion', false)->assertSet('data.detraccion_codigo', null);
+    }
+
+    public function test_the_code_follows_the_lines_that_remain(): void
+    {
+        [$pagina, $lineas] = $this->paginaCon($this->servicio('022'), $this->servicio('037'));
+
+        $this->borrarLinea($pagina, $lineas[0]);
+
+        $pagina->assertSet('data.sujeto_detraccion', true)->assertSet('data.detraccion_codigo', '037');
+    }
+
+    public function test_swapping_the_product_for_a_plain_one_turns_the_switch_off(): void
+    {
+        $sinCodigo = $this->servicio();
+        $sinCodigo->update(['detraccion_codigo' => null]);
+        [$pagina, $lineas] = $this->paginaCon($this->servicio('022'));
+
+        $pagina->set("data.items.{$lineas[0]}.producto_id", $sinCodigo->id)
+            ->assertSet('data.sujeto_detraccion', false)->assertSet('data.detraccion_codigo', null);
     }
 }

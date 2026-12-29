@@ -18,3 +18,5 @@ Mientras no haya respuesta, el sistema aplica la opción indicada en "Mientras t
    - Mientras tanto: 001, depósito en cuenta.
 8. **Tipo de cambio.** La norma indica venta SBS de la fecha del IGV o del depósito, lo que ocurra primero.
    - Mientras tanto: el usuario lo escribe en la factura.
+9. **Nota de crédito parcial sobre una factura detraída.** ¿Se reduce la detracción en proporción a la nota?
+   - Mientras tanto: la detracción se mantiene completa y la nota solo reduce el saldo que cobra el emisor.

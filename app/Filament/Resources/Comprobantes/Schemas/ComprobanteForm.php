@@ -388,6 +388,8 @@ class ComprobanteForm
                             ->mutateRelationshipDataBeforeSaveUsing(fn (array $data) => self::calcularItem($data))
                             ->defaultItems(1)
                             ->minItems(1)
+                            // Removing a line does not count as an edit of the page data
+                            ->deleteAction(fn (Action $action) => $action->after(fn (object $livewire) => self::sincronizarDetraccion($livewire, 'items')))
                             ->addActionLabel('Agregar ítem')
                             ->live(),
                     ]),
@@ -591,11 +593,15 @@ class ComprobanteForm
         $codigos = $servicio->codigos($c, $items);
         $propuesto = $codigos->count() === 1 ? $codigos->first() : null;
 
-        if (str_ends_with($key, 'producto_id') && $propuesto) {
-            $page->data['detraccion_codigo'] = $propuesto;
-        }
-
         $sujeto = (bool) ($data['sujeto_detraccion'] ?? false);
+
+        // The products changed: what was proposed for the old ones no longer holds
+        if ($key === 'items' || str_ends_with($key, 'producto_id')) {
+            $page->data['detraccion_codigo'] = $data['detraccion_codigo'] = $propuesto;
+            if ($codigos->isEmpty() && $sujeto) {
+                $page->data['sujeto_detraccion'] = $sujeto = false;
+            }
+        }
 
         if ($key !== 'sujeto_detraccion') {
             if (! $sujeto && blank($data['detraccion_omitida_motivo'] ?? null) && $servicio->sugerida($c, $items)) {

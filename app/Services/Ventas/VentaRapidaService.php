@@ -108,17 +108,7 @@ class VentaRapidaService
             ]);
         }
 
-        $montoRecibido = null;
-        $vuelto = null;
-        if ($medio->calculaVuelto()) {
-            $montoRecibido = filled($recibido) ? BigDecimal::of($this->numero($recibido)) : $total;
-            if ($montoRecibido->isLessThan($total)) {
-                throw ValidationException::withMessages(['recibido' => 'El monto recibido es menor al total de la venta.']);
-            }
-            $vuelto = $montoRecibido->minus($total);
-        }
-
-        return DB::transaction(function () use ($empresa, $tipo, $cliente, $serie, $items, $total, $medio, $montoRecibido, $vuelto, $usuario, $claveVenta) {
+        return DB::transaction(function () use ($empresa, $tipo, $cliente, $serie, $items, $medio, $recibido, $usuario, $claveVenta) {
             // Primero la suscripción (ver ControlPlan::bloquear)
             app(ControlPlan::class)->bloquear($empresa->id);
 
@@ -146,10 +136,22 @@ class VentaRapidaService
             // Aquí se aplican permisos y reglas SUNAT; si fallan, la excepción revierte todo
             $comprobante = $this->emision->emitir($comprobante);
 
+            // On a detracted invoice the client deposits part at Banco de la Nación: only the rest is collected here
+            $aCobrar = BigDecimal::of($comprobante->netoACobrar());
+            $montoRecibido = null;
+            $vuelto = null;
+            if ($medio->calculaVuelto()) {
+                $montoRecibido = filled($recibido) ? BigDecimal::of($this->numero($recibido)) : $aCobrar;
+                if ($montoRecibido->isLessThan($aCobrar)) {
+                    throw ValidationException::withMessages(['recibido' => 'El monto recibido es menor al total de la venta.']);
+                }
+                $vuelto = $montoRecibido->minus($aCobrar);
+            }
+
             $comprobante->venta()->firstOrFail()->pagos()->create([
                 'empresa_id' => $empresa->id,
                 'medio' => $medio,
-                'monto' => (string) $total->toScale(2),
+                'monto' => (string) $aCobrar->toScale(2),
                 'recibido' => $montoRecibido ? (string) $montoRecibido->toScale(2) : null,
                 'vuelto' => $vuelto ? (string) $vuelto->toScale(2) : null,
                 'user_id' => $usuario?->id,

@@ -695,6 +695,8 @@ class EmisionService
             $copia = $original->replicate([
                 'correlativo', 'estado', 'sunat_codigo', 'sunat_mensaje', 'hash',
                 'enlace_pdf', 'enlace_xml', 'enlace_cdr', 'intentos_envio', 'enviado_at', 'clave_venta',
+                // The rate belongs to the issue date, and the copy gets a new one
+                'tipo_cambio',
             ]);
             $copia->fill([
                 'estado' => EstadoComprobante::Borrador,
