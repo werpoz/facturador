@@ -49,7 +49,8 @@ class ViewVenta extends ViewRecord
                 ->visible(fn (Venta $record) => Permisos::puede(Permiso::EmitirVentas) && $record->saldo()->isPositive())
                 ->modalDescription(fn (Venta $record) => "Saldo pendiente: {$record->moneda->value} {$record->saldo()}")
                 ->fillForm(fn (Venta $record) => [
-                    'fecha' => today()->toDateString(), 'medio' => MedioPago::Efectivo->value, 'monto' => (string) $record->saldo(),
+                    'fecha' => today()->toDateString(), 'medio' => MedioPago::Efectivo->value, // The next instalment still owed; a credit sale without a schedule proposes the whole balance
+                    'monto' => $record->cuotas()->first(fn (array $c) => (float) $c['saldo'] > 0)['saldo'] ?? (string) $record->saldo(),
                 ])
                 ->schema([
                     DatePicker::make('fecha')->label('Fecha del pago')->required()->maxDate(today()),

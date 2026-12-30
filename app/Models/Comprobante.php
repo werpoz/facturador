@@ -226,6 +226,12 @@ class Comprobante extends Model
         return $this->belongsTo(Empresa::class);
     }
 
+    /** The order this document is an advance of. The final document is linked from Pedido::comprobante_id. */
+    public function pedidoDelAnticipo(): BelongsTo
+    {
+        return $this->belongsTo(Pedido::class, 'pedido_anticipo_id');
+    }
+
     public function venta(): BelongsTo
     {
         return $this->belongsTo(Venta::class);

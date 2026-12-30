@@ -7,6 +7,7 @@ use App\Enums\Permiso;
 use App\Filament\Concerns\AutorizaBorrado;
 use App\Filament\Concerns\EtiquetasEnEspanol;
 use App\Filament\Resources\Comprobantes\ComprobanteResource;
+use App\Filament\Resources\Pedidos\PedidoResource;
 use App\Filament\Resources\Ventas\Pages\ListVentas;
 use App\Filament\Resources\Ventas\Pages\ViewVenta;
 use App\Models\Comprobante;
@@ -77,7 +78,7 @@ class VentaResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn (Builder $query) => $query->with(['cliente', 'principal.cuotas', 'pagos']))
+            ->modifyQueryUsing(fn (Builder $query) => $query->with(['cliente', 'principal.cuotas', 'principal.pedido', 'principal.pedidoDelAnticipo', 'pagos']))
             ->columns([
                 TextColumn::make('fecha')->date('d/m/Y')->sortable()->visibleFrom('md'),
                 TextColumn::make('resumen')
@@ -93,7 +94,8 @@ class VentaResource extends Resource
                     ->description(fn (Venta $record) => $record->cliente->numero_documento)
                     ->searchable(['razon_social', 'numero_documento'])->wrap()->visibleFrom('md'),
                 TextColumn::make('principal.numero')->label('Comprobante')
-                    ->description(fn (Venta $record) => $record->principal?->tipo_comprobante->getLabel())->visibleFrom('lg'),
+                    ->description(fn (Venta $record) => collect([$record->principal?->tipo_comprobante->getLabel(), $record->origen()])
+                        ->filter()->join(' · '))->visibleFrom('lg'),
                 TextColumn::make('total')->money(fn (Venta $record) => $record->moneda->value, locale: 'es_PE')->alignEnd()->visibleFrom('lg'),
                 TextColumn::make('acreditado')->label('Devuelto')
                     ->money(fn (Venta $record) => $record->moneda->value, locale: 'es_PE')->alignEnd()
@@ -138,6 +140,11 @@ class VentaResource extends Resource
                     TextEntry::make('estado')->badge(),
                     TextEntry::make('cliente.razon_social')->label('Cliente')->columnSpan(2),
                     TextEntry::make('cliente.numero_documento')->label('Documento'),
+                    TextEntry::make('origen')->label('Tipo de venta')->badge()->color('info')
+                        ->state(fn (Venta $record) => $record->origen())
+                        ->visible(fn (Venta $record) => $record->pedidoRelacionado() !== null)
+                        ->url(fn (Venta $record) => PedidoResource::canViewAny()
+                            ? PedidoResource::getUrl('view', ['record' => $record->pedidoRelacionado()]) : null),
                 ]),
 
             Section::make('Montos')
@@ -166,35 +173,98 @@ class VentaResource extends Resource
                 ->columnSpanFull()
                 ->visible(fn (Venta $record) => $record->cuotas()->isNotEmpty())
                 ->schema([
-                    TextEntry::make('cronograma')
+                    RepeatableEntry::make('cronograma')
                         ->hiddenLabel()
-                        ->listWithLineBreaks()
-                        ->state(fn (Venta $record) => $record->cuotas()->map(fn (array $c) => sprintf(
-                            'Cuota %d · vence %s · %s %s · %s',
-                            $c['numero'], $c['fecha']->format('d/m/Y'), $record->moneda->value, $c['monto'],
-                            match (true) {
-                                (float) $c['saldo'] === 0.0 => 'pagada',
-                                $c['vencida'] => "VENCIDA, falta {$c['saldo']}",
-                                default => "falta {$c['saldo']}",
+                        ->state(fn (Venta $record) => $record->cuotas()->map(fn (array $c) => [
+                            'numero' => $c['numero'],
+                            'fecha' => $c['fecha']->format('d/m/Y'),
+                            'monto' => "{$record->moneda->value} {$c['monto']}",
+                            'saldo' => "{$record->moneda->value} {$c['saldo']}",
+                            'situacion' => match (true) {
+                                (float) $c['saldo'] === 0.0 => 'Pagada',
+                                $c['vencida'] => 'Vencida',
+                                default => 'Pendiente',
                             },
-                        ))->all()),
+                        ])->all())
+                        ->table([
+                            TableColumn::make('Cuota'),
+                            TableColumn::make('Vence'),
+                            TableColumn::make('Monto'),
+                            TableColumn::make('Falta'),
+                            TableColumn::make('Estado'),
+                        ])
+                        ->schema([
+                            TextEntry::make('numero'),
+                            TextEntry::make('fecha'),
+                            TextEntry::make('monto'),
+                            TextEntry::make('saldo'),
+                            TextEntry::make('situacion')->badge()->color(fn (string $state) => match ($state) {
+                                'Pagada' => 'success',
+                                'Vencida' => 'danger',
+                                default => 'warning',
+                            }),
+                        ]),
                 ]),
 
             Section::make('Pagos')
                 ->columnSpanFull()
                 ->visible(fn (Venta $record) => $record->pagos->isNotEmpty())
                 ->schema([
-                    TextEntry::make('lista_pagos')
+                    RepeatableEntry::make('lista_pagos')
                         ->hiddenLabel()
-                        ->listWithLineBreaks()
-                        ->state(fn (Venta $record) => $record->pagos->map(fn (Pago $p) => collect([
-                            $p->fechaPago()->format('d/m/Y'),
-                            $p->medio->getLabel(),
-                            $record->moneda->value.' '.$p->monto,
-                            $p->referencia,
-                            $p->vuelto > 0 ? "vuelto {$p->vuelto}" : null,
-                            $p->anulado_at ? 'ANULADO' : null,
-                        ])->filter()->join(' · '))->all()),
+                        ->state(fn (Venta $record) => $record->pagos->map(fn (Pago $p) => [
+                            'fecha' => $p->fechaPago()->format('d/m/Y'),
+                            'medio' => $p->medio->getLabel(),
+                            'monto' => "{$record->moneda->value} {$p->monto}",
+                            'referencia' => $p->referencia,
+                            'vuelto' => $p->vuelto > 0 ? "{$record->moneda->value} {$p->vuelto}" : null,
+                            'situacion' => $p->anulado_at ? 'Anulado' : 'Vigente',
+                        ])->all())
+                        ->table([
+                            TableColumn::make('Fecha'),
+                            TableColumn::make('Medio'),
+                            TableColumn::make('Monto'),
+                            TableColumn::make('N.° de operación'),
+                            TableColumn::make('Vuelto'),
+                            TableColumn::make('Situación'),
+                        ])
+                        ->schema([
+                            TextEntry::make('fecha'),
+                            TextEntry::make('medio'),
+                            TextEntry::make('monto'),
+                            TextEntry::make('referencia')->placeholder('-'),
+                            TextEntry::make('vuelto')->placeholder('-'),
+                            TextEntry::make('situacion')->badge()
+                                ->color(fn (string $state) => $state === 'Anulado' ? 'danger' : 'success'),
+                        ]),
+                ]),
+
+            Section::make('Ventas del mismo pedido')
+                ->description('Los anticipos y el comprobante final del pedido. Cada uno es una venta.')
+                ->columnSpanFull()
+                ->visible(fn (Venta $record) => $record->pedidoRelacionado() !== null)
+                ->schema([
+                    RepeatableEntry::make('del_pedido')
+                        ->hiddenLabel()
+                        ->state(fn (Venta $record) => PedidoResource::comprobantes($record->pedidoRelacionado()))
+                        ->table([
+                            TableColumn::make('Concepto'),
+                            TableColumn::make('Comprobante'),
+                            TableColumn::make('Venta'),
+                            TableColumn::make('Total'),
+                            TableColumn::make('Estado SUNAT'),
+                        ])
+                        ->schema([
+                            TextEntry::make('concepto')
+                                ->state(fn (Comprobante $record) => $record->es_anticipo ? 'Anticipo' : 'Comprobante final'),
+                            TextEntry::make('numero')->color('primary')
+                                ->url(fn (Comprobante $record) => PedidoResource::enlace($record)),
+                            TextEntry::make('venta.codigo')->weight('bold')->color('primary')
+                                ->url(fn (Comprobante $record) => $record->venta_id
+                                    ? self::getUrl('view', ['record' => $record->venta_id]) : null),
+                            TextEntry::make('total')->money(fn (Comprobante $record) => $record->moneda->value, locale: 'es_PE'),
+                            TextEntry::make('estado')->badge(),
+                        ]),
                 ]),
 
             Section::make('Comprobantes de esta venta')

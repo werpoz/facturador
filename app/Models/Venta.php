@@ -99,6 +99,22 @@ class Venta extends Model
         return ($this->porCobrar() && $saldo->isPositive() ? $saldo : BigDecimal::zero())->toScale(2);
     }
 
+    /** The order this sale was collected through, either as an advance or as its final document. */
+    public function pedidoRelacionado(): ?Pedido
+    {
+        return $this->principal?->pedidoDelAnticipo ?? $this->principal?->pedido;
+    }
+
+    /** "Anticipo de PED-000005": tells apart the two kinds of sale an order produces. */
+    public function origen(): ?string
+    {
+        $pedido = $this->pedidoRelacionado();
+
+        return $pedido
+            ? ($this->principal->es_anticipo ? 'Anticipo' : 'Comprobante final')." de {$pedido->codigo}"
+            : null;
+    }
+
     /**
      * The schedule with what is still owed on each instalment. Payments and credit notes cover the oldest first.
      *

@@ -249,7 +249,7 @@ class PedidoResource extends Resource
     }
 
     /** @return Collection<int, Comprobante> the advances, then the final document */
-    private static function comprobantes(Pedido $pedido): Collection
+    public static function comprobantes(Pedido $pedido): Collection
     {
         return $pedido->anticipos()->get()->toBase()->push($pedido->comprobante)->filter()->values();
     }
@@ -260,7 +260,7 @@ class PedidoResource extends Resource
         return self::comprobantes($pedido)->reverse()->first(fn (Comprobante $c) => $c->estado === EstadoComprobante::Borrador);
     }
 
-    private static function enlace(Comprobante $c): string
+    public static function enlace(Comprobante $c): string
     {
         return ComprobanteResource::getUrl($c->estado === EstadoComprobante::Borrador ? 'edit' : 'view', ['record' => $c]);
     }

@@ -8,6 +8,10 @@ use App\Enums\TipoComprobante;
 use App\Enums\TipoDocumentoIdentidad;
 use App\Filament\Resources\Comprobantes\ComprobanteResource;
 use App\Filament\Resources\Pedidos\Pages\ViewPedido;
+use App\Filament\Resources\Pedidos\PedidoResource;
+use App\Filament\Resources\Ventas\Pages\ListVentas;
+use App\Filament\Resources\Ventas\Pages\ViewVenta;
+use App\Filament\Resources\Ventas\VentaResource;
 use App\Models\Comprobante;
 use App\Models\Empresa;
 use App\Models\Pedido;
@@ -365,5 +369,50 @@ class AnticipoTest extends TestCase
         Livewire::test(ViewPedido::class, ['record' => $pedido->getRouteKey()])
             ->assertSee($borrador->fresh()->numero)
             ->assertActionHidden('continuar');
+    }
+
+    public function test_the_balance_after_an_advance_is_collected_by_instalments(): void
+    {
+        $pedido = $this->pedido();
+        $this->anticipo($pedido, '354');
+        $final = $this->final($pedido);
+        $final->update(['forma_pago' => 'Credito']);
+        $final->cuotas()->create(['monto' => '413', 'fecha' => '2026-04-10']);
+        $final->cuotas()->create(['monto' => '413', 'fecha' => '2026-05-10']);
+        $venta = $this->emitir($final)->venta;
+
+        $this->assertSame('826.00', (string) $venta->saldo());
+        Livewire::test(ViewVenta::class, ['record' => $venta->id])
+            ->mountAction('registrarPago')
+            ->assertSchemaStateSet(['monto' => '413.00'])
+            ->callMountedAction()
+            ->assertHasNoActionErrors();
+
+        $venta = $venta->fresh();
+        $this->assertSame('413.00', (string) $venta->saldo());
+        $this->assertSame(['0.00', '413.00'], $venta->cuotas()->pluck('saldo')->all());
+    }
+
+    public function test_the_advance_and_final_sales_point_to_each_other_through_the_order(): void
+    {
+        $pedido = $this->pedido();
+        $anticipo = $this->anticipo($pedido, '354');
+        $final = $this->emitir($this->final($pedido));
+        $url = fn (Comprobante $c) => VentaResource::getUrl('view', ['record' => $c->venta_id]);
+
+        Livewire::test(ViewVenta::class, ['record' => $anticipo->venta_id])
+            ->assertSee("Anticipo de {$pedido->codigo}")
+            ->assertSeeInOrder(['Ventas del mismo pedido', 'Anticipo', $anticipo->numero, 'Comprobante final', $final->numero])
+            ->assertSeeHtml($url($final))
+            ->assertSeeHtml(ComprobanteResource::getUrl('view', ['record' => $final]))
+            ->assertSeeHtml(PedidoResource::getUrl('view', ['record' => $pedido]));
+
+        Livewire::test(ViewVenta::class, ['record' => $final->venta_id])
+            ->assertSee("Comprobante final de {$pedido->codigo}")
+            ->assertSeeHtml($url($anticipo));
+
+        Livewire::test(ListVentas::class)
+            ->assertSee("Anticipo de {$pedido->codigo}")
+            ->assertSee("Comprobante final de {$pedido->codigo}");
     }
 }

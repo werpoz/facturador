@@ -3,14 +3,17 @@
 namespace Tests\Feature;
 
 use App\Enums\EstadoComprobante;
+use App\Enums\MedioPago;
 use App\Enums\TipoComprobante;
 use App\Exceptions\ComprobanteInmutable;
 use App\Filament\Resources\Comprobantes\Pages\CreateComprobante;
+use App\Filament\Resources\Ventas\Pages\ViewVenta;
 use App\Models\Comprobante;
 use App\Models\Empresa;
 use App\Models\User;
 use App\Services\Facturacion\EmisionService;
 use App\Services\Facturacion\Gior\GiorDocumento;
+use App\Services\Ventas\CobroService;
 use Database\Seeders\DatabaseSeeder;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
@@ -177,5 +180,42 @@ class CuotasTest extends TestCase
         $this->assertSame(['33.33', '33.33', '33.34'], $c->cuotas->pluck('monto')->all());
         $this->assertSame(['2026-04-30', '2026-05-30', '2026-06-30'], $c->cuotas->map(fn ($q) => $q->fecha->toDateString())->all());
         $this->assertSame('2026-06-30', $c->fecha_vencimiento->toDateString());
+    }
+
+    public function test_the_sale_shows_its_instalments_as_a_table(): void
+    {
+        $c = $this->emitir($this->credito([['59', '2026-04-10'], ['59', '2026-05-10']]));
+        app(CobroService::class)->registrar($c->venta, ['fecha' => '2026-03-10', 'monto' => '59', 'medio' => MedioPago::Efectivo]);
+
+        Livewire::test(ViewVenta::class, ['record' => $c->venta->id])
+            ->assertSeeInOrder(['Cuota', 'Vence', 'Monto', 'Falta', 'Estado'])
+            ->assertSeeInOrder(['10/04/2026', 'PEN 59.00', 'PEN 0.00', 'Pagada'])
+            ->assertSeeInOrder(['10/05/2026', 'PEN 59.00', 'PEN 59.00', 'Pendiente']);
+    }
+
+    public function test_registering_a_payment_proposes_what_is_left_of_the_next_instalment(): void
+    {
+        $c = $this->emitir($this->credito([['59', '2026-04-10'], ['59', '2026-05-10']]));
+        $page = fn () => Livewire::test(ViewVenta::class, ['record' => $c->venta->id])->mountAction('registrarPago');
+
+        $page()->assertSchemaStateSet(['monto' => '59.00']);
+
+        app(CobroService::class)->registrar($c->venta, ['fecha' => '2026-03-10', 'monto' => '20', 'medio' => MedioPago::Efectivo]);
+
+        $page()->assertSchemaStateSet(['monto' => '39.00']);
+    }
+
+    public function test_the_sale_shows_its_payments_as_a_table(): void
+    {
+        $venta = $this->emitir($this->credito([['59', '2026-04-10'], ['59', '2026-05-10']]))->venta;
+        $cobros = app(CobroService::class);
+        $anulado = $cobros->registrar($venta, ['fecha' => '2026-03-10', 'monto' => '20', 'medio' => MedioPago::Efectivo, 'referencia' => 'OP-1']);
+        $cobros->anular($anulado);
+        $cobros->registrar($venta, ['fecha' => '2026-03-10', 'monto' => '59', 'medio' => MedioPago::Efectivo, 'referencia' => 'OP-2']);
+
+        Livewire::test(ViewVenta::class, ['record' => $venta->id])
+            ->assertSeeInOrder(['Fecha', 'Medio', 'Monto', 'N.° de operación', 'Vuelto', 'Situación'])
+            ->assertSeeInOrder(['PEN 20.00', 'OP-1', 'Anulado'])
+            ->assertSeeInOrder(['PEN 59.00', 'OP-2', 'Vigente']);
     }
 }
