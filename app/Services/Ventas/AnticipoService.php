@@ -3,6 +3,7 @@
 namespace App\Services\Ventas;
 
 use App\Enums\EstadoComprobante;
+use App\Enums\MedioPago;
 use App\Enums\Permiso;
 use App\Enums\TipoComprobante;
 use App\Enums\UnidadMedida;
@@ -84,6 +85,7 @@ class AnticipoService
                 'fecha_emision' => today(),
                 'moneda' => $p->moneda,
                 'forma_pago' => 'Contado',
+                'medio_pago' => MedioPago::Efectivo,
                 'estado' => EstadoComprobante::Borrador,
                 'es_anticipo' => true,
                 'pedido_anticipo_id' => $p->id,

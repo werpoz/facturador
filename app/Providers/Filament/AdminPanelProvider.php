@@ -63,6 +63,7 @@ class AdminPanelProvider extends PanelProvider
             ->navigationGroups([
                 NavigationGroup::make('Preventa')->icon(Heroicon::OutlinedClipboardDocumentList),
                 NavigationGroup::make('Ventas')->icon(Heroicon::OutlinedDocumentText),
+                NavigationGroup::make('Caja')->icon(Heroicon::OutlinedBanknotes)->collapsed(),
                 NavigationGroup::make('Clientes')->icon(Heroicon::OutlinedUsers)->collapsed(),
                 NavigationGroup::make('Compras')->icon(Heroicon::OutlinedShoppingCart)->collapsed(),
                 NavigationGroup::make('Productos/Servicios')->icon(Heroicon::OutlinedSquares2x2)->collapsed(),

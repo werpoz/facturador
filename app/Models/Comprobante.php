@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\EstadoComprobante;
+use App\Enums\MedioPago;
 use App\Enums\Moneda;
 use App\Enums\TipoComprobante;
 use App\Enums\TipoDocumentoIdentidad;
@@ -179,7 +180,7 @@ class Comprobante extends Model
 
     protected $fillable = [
         'empresa_id', 'venta_id', 'cliente_id', 'serie_id', 'tipo_comprobante', 'serie', 'correlativo',
-        'fecha_emision', 'fecha_vencimiento', 'moneda', 'forma_pago',
+        'fecha_emision', 'fecha_vencimiento', 'moneda', 'forma_pago', 'medio_pago',
         'comprobante_referencia_id', 'reemplaza_a_id', 'motivo_codigo', 'motivo_descripcion',
         'op_gravadas', 'op_exoneradas', 'op_inafectas', 'op_gratuitas', 'igv_gratuitas', 'igv', 'total',
         'estado', 'sunat_codigo', 'sunat_mensaje', 'hash',
@@ -204,6 +205,7 @@ class Comprobante extends Model
             'alertado_at' => 'datetime',
             'revision_at' => 'datetime',
             'simulado' => 'boolean',
+            'medio_pago' => MedioPago::class,
             'es_anticipo' => 'boolean',
             'total_anticipos' => 'decimal:2',
             'sujeto_detraccion' => 'boolean',

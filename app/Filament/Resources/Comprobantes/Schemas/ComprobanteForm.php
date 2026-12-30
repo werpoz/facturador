@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Comprobantes\Schemas;
 
 use App\Enums\EstadoComprobante;
+use App\Enums\MedioPago;
 use App\Enums\Moneda;
 use App\Enums\MotivoNotaCredito;
 use App\Enums\Permiso;
@@ -162,6 +163,16 @@ class ComprobanteForm
                             ->default('Contado')
                             ->inline()
                             ->live()
+                            ->required(),
+                        Select::make('medio_pago')
+                            ->label('Medio de pago')
+                            ->options(MedioPago::class)
+                            ->default(MedioPago::Efectivo->value)
+                            // Drafts saved before this field existed open with the usual choice instead of an error
+                            ->formatStateUsing(fn ($state) => $state ?? MedioPago::Efectivo->value)
+                            ->selectablePlaceholder(false)
+                            ->helperText('Con este medio entra a la caja al emitir.')
+                            ->visible(fn (Get $get) => $get('forma_pago') === 'Contado' && ! self::tipo($get)?->esNota())
                             ->required(),
                     ]),
 

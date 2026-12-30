@@ -182,6 +182,10 @@ class EmisionService
             $c->estado = EstadoComprobante::Pendiente;
             $c->save();
 
+            if ($primeraVez) {
+                $this->registrarCobroAlContado($c);
+            }
+
             return $c;
         }, attempts: 3);
 
@@ -192,6 +196,29 @@ class EmisionService
         EnviarComprobanteJob::dispatch($emitido->id)->afterCommit();
 
         return $comprobante->refresh();
+    }
+
+    /**
+     * A cash document that says how it was paid puts that money in the cash register.
+     * The point of sale leaves medio_pago empty: it records its own payment with the change given.
+     */
+    private function registrarCobroAlContado(Comprobante $c): void
+    {
+        if ($c->medio_pago === null || $c->forma_pago !== 'Contado' || $c->tipo_comprobante->esNota()
+            || ! BigDecimal::of($c->netoACobrar())->isPositive()) {
+            return;
+        }
+        // The corrected copy of a rejected document: that money is already in the register
+        if ($c->reemplazaA?->venta?->pagos()->whereNull('anulado_at')->exists()) {
+            return;
+        }
+
+        $c->venta->pagos()->create([
+            'empresa_id' => $c->empresa_id,
+            'medio' => $c->medio_pago,
+            'monto' => (string) BigDecimal::of($c->netoACobrar())->toScale(2),
+            'user_id' => auth()->id(),
+        ]);
     }
 
     /**

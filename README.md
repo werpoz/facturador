@@ -75,12 +75,14 @@ Cada producto puede llevar control de stock (los servicios no). **El stock es si
 | Nota de crédito por descuento, nota de débito, un borrador | No se mueve |
 | SUNAT **rechaza** el comprobante | Se revierte solo; al emitir el corregido, vuelve a salir |
 | Se **registra una compra** a un proveedor | Entra (y sale si la compra se anula) |
-| Llega mercadería, sale sin factura ni boleta, hay una merma o se hace un conteo | Movimiento manual desde *Productos → Ingresar / ajustar stock*; la salida también desde *Inventario → Kardex → Registrar salida* (solo administradores) |
+| Llega mercadería, sale sin factura ni boleta, hay una merma o se hace un conteo | Movimiento manual desde *Productos → Ingresar / ajustar stock*; la salida también desde *Inventario → Movimientos → Registrar salida* (solo administradores) |
 
 - **Vender sin stock:** por defecto se permite (queda en negativo y el POS avisa), para no frenar una venta real por un
   inventario desactualizado. Con *Datos de la empresa → No permitir vender sin stock* la venta se bloquea.
 - **Por reponer:** cada producto puede tener un mínimo; los agotados o bajos aparecen en el escritorio.
-- **Kardex:** *Inventario → Kardex*, con el comprobante, el motivo y el usuario de cada movimiento.
+- **Movimientos:** *Inventario → Movimientos*, todas las entradas y salidas, con el comprobante, el motivo y el usuario.
+- **Kardex:** *Inventario → Kardex*, un producto y un periodo: saldo inicial, entradas, salidas y saldo final.
+- **Caja:** *Caja → Pagos*, cobros y pagos a proveedores. En una factura o boleta al contado se elige el medio de pago y entra a la caja al emitir. El vendedor ve solo lo que cobró; el administrador y el contador ven todo y filtran por usuario.
 - El stock se descuenta al **emitir** (el cliente ya se llevó el producto), no cuando SUNAT responde.
 
 Probado con concurrencia real en MariaDB (`tests/Concurrencia/vender_stock_en_paralelo.php`): con 100 unidades y 8 procesos

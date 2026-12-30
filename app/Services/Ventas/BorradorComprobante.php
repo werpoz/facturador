@@ -3,6 +3,7 @@
 namespace App\Services\Ventas;
 
 use App\Enums\EstadoComprobante;
+use App\Enums\MedioPago;
 use App\Enums\Moneda;
 use App\Enums\TipoComprobante;
 use App\Models\Comprobante;
@@ -38,6 +39,7 @@ class BorradorComprobante
             'fecha_emision' => today(),
             'moneda' => $moneda,
             'forma_pago' => 'Contado',
+            'medio_pago' => MedioPago::Efectivo,
             'estado' => EstadoComprobante::Borrador,
             'user_id' => auth()->id(),
         ]);
