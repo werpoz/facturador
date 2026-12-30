@@ -26,6 +26,8 @@ Entra a <http://localhost:8000/admin>. Usuarios de demostración (contraseña `p
 | `vendedor@demo.pe` | Vendedor | Emitir facturas y boletas, registrar clientes |
 | `contador@demo.pe` | Contador | Solo consultar (ventas, comprobantes, bitácora) |
 
+Los totales de ventas del inicio los ven solo el administrador y el contador.
+
 En un servidor real **no uses el seeder**: crea tu usuario con
 ```bash
 php artisan facturador:crear-admin tu@correo.com --nombre="Tu Nombre"
@@ -262,6 +264,7 @@ php artisan test
 - **Ítems:** al menos uno; cantidad mayor a 0; precio 0 solo si es gratuito.
 - **Serie:** del tipo correcto, activa y de la misma empresa.
 - **Notas de crédito/débito:** referencia aceptada por SUNAT, misma letra de serie (F/B), mismo cliente, misma moneda, motivo y sustento obligatorios. Una nota de crédito **no puede superar el saldo** (total menos las notas ya emitidas).
+- Los motivos **03** (corrección de descripción) y **13** (ajuste de cuotas) no están disponibles todavía: toda nota de crédito rebaja la venta.
 - **Sin efectos a medias:** si falla una validación no se consume número; un comprobante aceptado no se reenvía ni se edita.
 
 ### Comportamiento ante errores del PSE
@@ -273,6 +276,8 @@ php artisan test
 
 ## Compras y cuentas por pagar
 *Compras → Compras* (solo el administrador registra; el contador consulta; el vendedor no lo ve).
+
+Un pago al proveedor registrado por error en una compra a crédito se corrige con **Anular pago**.
 
 1. **Registrar compra:** proveedor (se puede crear ahí mismo), tipo de documento, serie y número, fecha y los productos
    recibidos con su **costo con IGV**, tal como figura en el documento. Los montos se calculan como en las ventas.

@@ -266,7 +266,7 @@ class ComprobanteForm
                             ->label('Motivo')
                             ->options(fn (Get $get) => self::tipo($get) === TipoComprobante::NotaDebito
                                 ? ['01' => '01 - Intereses por mora', '02' => '02 - Aumento en el valor', '03' => '03 - Penalidades / otros conceptos']
-                                : MotivoNotaCredito::class)
+                                : MotivoNotaCredito::disponibles())
                             ->required(fn (Get $get) => self::tipo($get)?->esNota())
                             ->helperText(fn (Get $get) => self::tipo($get) === TipoComprobante::NotaCredito
                                 ? '01 anula la operación cuando el cliente ya tiene el comprobante (p. ej. lo usó para su crédito fiscal). '

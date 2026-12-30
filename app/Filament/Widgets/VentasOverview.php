@@ -3,10 +3,12 @@
 namespace App\Filament\Widgets;
 
 use App\Enums\EstadoVenta;
+use App\Enums\Permiso;
 use App\Filament\Resources\Comprobantes\ComprobanteResource;
 use App\Filament\Resources\Ventas\VentaResource;
 use App\Models\Comprobante;
 use App\Models\Venta;
+use App\Support\Permisos;
 use Filament\Facades\Filament;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
@@ -48,7 +50,7 @@ class VentasOverview extends StatsOverviewWidget
             ->porAtender()
             ->count();
 
-        return [
+        $stats = [
             Stat::make('Ventas de hoy', 'S/ '.number_format($hoy, 2))
                 ->icon('heroicon-o-banknotes')
                 ->description($cantidadHoy === 1 ? '1 venta' : "{$cantidadHoy} ventas")
@@ -65,6 +67,11 @@ class VentasOverview extends StatsOverviewWidget
                 ->description($cantidadMes > 0 ? 'Promedio S/ '.number_format($mes / $cantidadMes, 2).' por venta' : 'Aún sin ventas')
                 ->url(VentaResource::getUrl('index'))
                 ->color('gray'),
+        ];
+
+        // Everyone needs to know what is stuck; the business totals are not for every role
+        return [
+            ...(Permisos::puede(Permiso::VerTotales) ? $stats : []),
             Stat::make('Por atender', (string) $porAtender)
                 ->icon('heroicon-o-exclamation-triangle')
                 ->description($porAtender ? 'Rechazados, con error o en cola' : 'Todo enviado a SUNAT')

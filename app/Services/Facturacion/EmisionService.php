@@ -3,6 +3,7 @@
 namespace App\Services\Facturacion;
 
 use App\Enums\EstadoComprobante;
+use App\Enums\MotivoNotaCredito;
 use App\Enums\Permiso;
 use App\Enums\TipoAfectacionIgv;
 use App\Enums\TipoComprobante;
@@ -584,6 +585,9 @@ class EmisionService
 
             if (! $c->motivo_codigo) {
                 $errores['motivo_codigo'] = 'Indica el motivo de la nota.';
+            } elseif ($c->correlativo === null && $tipo === TipoComprobante::NotaCredito
+                && MotivoNotaCredito::tryFrom($c->motivo_codigo)?->disponible() === false) {
+                $errores['motivo_codigo'] = 'Este motivo todavía no está disponible: rebajaría la venta por el importe de la nota.';
             }
             if (blank($c->motivo_descripcion)) {
                 $errores['motivo_descripcion'] = 'Escribe el sustento de la nota.';

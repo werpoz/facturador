@@ -176,4 +176,33 @@ class CuentasPorPagarTest extends TestCase
             $this->assertArrayHasKey($campo, $e->errors(), 'Errores: '.json_encode($e->errors()));
         }
     }
+
+    public function test_a_mistyped_supplier_payment_can_be_voided(): void
+    {
+        $compra = $this->compra();
+        $this->svc->registrarPago($compra, $this->pago('18'));
+        $this->svc->registrarPago($compra, $this->pago('100'));
+        $wrong = $compra->pagos()->where('monto', '100')->firstOrFail();
+
+        Livewire::test(ViewCompra::class, ['record' => $compra->id])
+            ->callAction('anularPago', ['pago_id' => $wrong->id])
+            ->assertHasNoActionErrors();
+
+        $compra->refresh();
+        $this->assertSame(EstadoCompra::Parcial, $compra->estado);
+        $this->assertSame(['18.00', '100.00'], [(string) $compra->pagado, (string) $compra->saldo]);
+        $this->assertNotNull($wrong->fresh()->anulado_at);
+        $this->assertRechaza('pago', fn () => $this->svc->anularPago($wrong));
+
+        $this->svc->anularPago($compra->pagos()->whereNull('anulado_at')->firstOrFail());
+        $this->assertSame(EstadoCompra::Pendiente, $compra->fresh()->estado);
+    }
+
+    public function test_the_payment_of_a_cash_purchase_is_only_voided_with_the_purchase(): void
+    {
+        $compra = $this->compra(forma: 'contado');
+
+        $this->assertRechaza('pago', fn () => $this->svc->anularPago($compra->pagos()->firstOrFail()));
+        Livewire::test(ViewCompra::class, ['record' => $compra->id])->assertActionHidden('anularPago');
+    }
 }

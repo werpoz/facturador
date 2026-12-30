@@ -72,7 +72,7 @@ class CompraInfolist
                             TextEntry::make('referencia')->placeholder('-'),
                             TextEntry::make('monto')->money('PEN', locale: 'es_PE')
                                 ->color(fn (PagoCompra $record) => $record->anulado_at ? 'gray' : null)
-                                ->helperText(fn (PagoCompra $record) => $record->anulado_at ? 'Anulado con la compra' : null),
+                                ->helperText(fn (PagoCompra $record) => $record->anulado_at ? 'Anulado' : null),
                             TextEntry::make('user.name')->placeholder('Sistema'),
                         ]),
                 ]),

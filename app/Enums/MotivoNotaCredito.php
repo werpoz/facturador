@@ -19,6 +19,22 @@ enum MotivoNotaCredito: string implements HasLabel
     case OtrosConceptos = '10';
     case AjusteMontoFechaPago = '13';
 
+    /**
+     * Reasons that only correct the text (03) or the schedule (13) are not supported yet: every accepted
+     * credit note reduces the sale, so they would wipe the debt.
+     */
+    public function disponible(): bool
+    {
+        return ! in_array($this, [self::CorreccionDescripcion, self::AjusteMontoFechaPago], true);
+    }
+
+    /** @return array<string, string> */
+    public static function disponibles(): array
+    {
+        return collect(self::cases())->filter->disponible()
+            ->mapWithKeys(fn (self $motivo) => [$motivo->value => $motivo->getLabel()])->all();
+    }
+
     /** Texto inicial del sustento, para que el usuario solo lo ajuste si quiere */
     public function sustentoSugerido(): string
     {

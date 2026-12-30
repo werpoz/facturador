@@ -2,6 +2,8 @@
 
 namespace App\Filament\Widgets;
 
+use App\Enums\Permiso;
+use App\Support\Permisos;
 use Filament\Widgets\ChartWidget;
 
 class VentasChart extends ChartWidget
@@ -15,6 +17,11 @@ class VentasChart extends ChartWidget
     protected ?string $maxHeight = '260px';
 
     protected ?string $pollingInterval = '60s';
+
+    public static function canView(): bool
+    {
+        return Permisos::puede(Permiso::VerTotales);
+    }
 
     protected function getData(): array
     {

@@ -14,6 +14,7 @@ enum Permiso: string
     case GestionarEmpresa = 'gestionar_empresa';     // datos fiscales y conexión con el PSE
     case GestionarUsuarios = 'gestionar_usuarios';
     case VerBitacora = 'ver_bitacora';
+    case VerTotales = 'ver_totales';                // business totals on the dashboard
     case VerCompras = 'ver_compras';                // proveedores, compras y cuentas por pagar
     case GestionarCompras = 'gestionar_compras';    // registrar y anular compras, pagar a proveedores
 }

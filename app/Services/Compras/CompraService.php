@@ -12,6 +12,7 @@ use App\Enums\TipoMovimientoStock;
 use App\Models\Bitacora;
 use App\Models\Compra;
 use App\Models\Empresa;
+use App\Models\PagoCompra;
 use App\Models\Producto;
 use App\Services\Facturacion\CalculadoraTotales;
 use App\Services\Inventario\StockService;
@@ -196,6 +197,34 @@ class CompraService
             Bitacora::registrar('pagó', "Pagó S/ {$monto} ({$pago->medio->getLabel()}) de la ".$compra->etiquetaBitacora(), $compra);
 
             return $compra;
+        }, attempts: 3);
+    }
+
+    /** Voids a mistyped payment of a credit purchase: the amount is owed to the supplier again. */
+    public function anularPago(PagoCompra $pago): void
+    {
+        Permisos::exigir(Permiso::GestionarCompras, $pago->empresa, 'No tienes permiso para anular pagos a proveedores.');
+
+        DB::transaction(function () use ($pago) {
+            $compra = Compra::query()->lockForUpdate()->findOrFail($pago->compra_id);
+            $pago = PagoCompra::query()->findOrFail($pago->id);
+
+            if ($pago->anulado_at !== null) {
+                throw ValidationException::withMessages(['pago' => 'El pago ya está anulado.']);
+            }
+            if ($compra->forma_pago !== FormaPagoCompra::Credito) {
+                throw ValidationException::withMessages(['pago' => 'El pago de una compra al contado solo se anula junto con la compra.']);
+            }
+
+            $pago->update(['anulado_at' => now()]);
+            $pagado = BigDecimal::of($compra->pagado)->minus($pago->monto);
+            $compra->update([
+                'pagado' => (string) $pagado->toScale(2),
+                'saldo' => (string) BigDecimal::of($compra->saldo)->plus($pago->monto)->toScale(2),
+                'estado' => $pagado->isZero() ? EstadoCompra::Pendiente : EstadoCompra::Parcial,
+            ]);
+
+            Bitacora::registrar('anuló', "Anuló un pago de S/ {$pago->monto} de la ".$compra->etiquetaBitacora(), $compra);
         }, attempts: 3);
     }
 

@@ -57,6 +57,7 @@ enum RolEmpresa: string implements HasColor, HasLabel
                 Permiso::VerVentas,
                 Permiso::VerProductos,
                 Permiso::VerBitacora,
+                Permiso::VerTotales,
                 Permiso::VerCompras,
             ],
         };

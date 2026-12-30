@@ -8,6 +8,7 @@ use App\Enums\MedioPago;
 use App\Enums\Permiso;
 use App\Filament\Resources\Compras\CompraResource;
 use App\Models\Compra;
+use App\Models\PagoCompra;
 use App\Services\Compras\CompraService;
 use App\Support\Permisos;
 use Filament\Actions\Action;
@@ -47,6 +48,22 @@ class ViewCompra extends ViewRecord
                     $action,
                     fn () => app(CompraService::class)->registrarPago($record, $data),
                     'Pago registrado',
+                )),
+            Action::make('anularPago')
+                ->label('Anular pago')
+                ->color('danger')
+                ->visible(fn (Compra $record) => Permisos::puede(Permiso::GestionarCompras)
+                    && $record->forma_pago === FormaPagoCompra::Credito && $record->pagos()->whereNull('anulado_at')->exists())
+                ->modalDescription('El importe vuelve a figurar como deuda con el proveedor. Úsalo si el pago se registró por error.')
+                ->schema([
+                    Select::make('pago_id')->label('Pago')->required()
+                        ->options(fn (Compra $record) => $record->pagos()->whereNull('anulado_at')->get()
+                            ->mapWithKeys(fn (PagoCompra $p) => [$p->id => "{$p->fecha->format('d/m/Y')} · {$p->medio->getLabel()} · {$p->monto}"])),
+                ])
+                ->action(fn (Compra $record, array $data, Action $action) => $this->ejecutar(
+                    $action,
+                    fn () => app(CompraService::class)->anularPago($record->pagos()->findOrFail($data['pago_id'])),
+                    'Pago anulado',
                 )),
             Action::make('anular')
                 ->label('Anular compra')
