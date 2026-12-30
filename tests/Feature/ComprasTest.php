@@ -7,7 +7,7 @@ use App\Enums\TipoMovimientoStock;
 use App\Filament\Resources\Compras\CompraResource;
 use App\Filament\Resources\Compras\Pages\CreateCompra;
 use App\Filament\Resources\Compras\Pages\ViewCompra;
-use App\Filament\Resources\Kardex\Pages\ListKardex;
+use App\Filament\Resources\Movimientos\Pages\ListMovimientos;
 use App\Models\Compra;
 use App\Models\Empresa;
 use App\Models\MovimientoStock;
@@ -238,7 +238,7 @@ class ComprasTest extends TestCase
 
         $this->get(CompraResource::getUrl('view', ['record' => $compra]))
             ->assertOk()->assertSee('F001-123')->assertSee('MAYORISTA TEST SAC');
-        $this->get('/admin/'.$this->empresa->ruc.'/kardex')->assertOk()->assertSee('F001-123');
+        $this->get('/admin/'.$this->empresa->ruc.'/movimientos')->assertOk()->assertSee('F001-123');
 
         Livewire::test(ViewCompra::class, ['record' => $compra->getRouteKey()])
             ->callAction('anular', ['motivo' => 'Se registró dos veces']);
@@ -287,7 +287,7 @@ class ComprasTest extends TestCase
         $this->entrarComo('vendedor@demo.pe');
 
         $this->get('/admin/'.$this->empresa->ruc.'/compras')->assertForbidden();
-        Livewire::test(ListKardex::class)->assertTableColumnHidden('compra.documento');
+        Livewire::test(ListMovimientos::class)->assertTableColumnHidden('compra.documento');
     }
 
     private function assertRechaza(string $campo, callable $accion): void

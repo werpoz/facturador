@@ -1,10 +1,10 @@
 <?php
 
-namespace App\Filament\Resources\Kardex\Pages;
+namespace App\Filament\Resources\Movimientos\Pages;
 
 use App\Enums\Permiso;
 use App\Enums\TipoMovimientoStock;
-use App\Filament\Resources\Kardex\KardexResource;
+use App\Filament\Resources\Movimientos\MovimientoResource;
 use App\Filament\Resources\Productos\ProductoResource;
 use App\Models\Producto;
 use App\Services\Inventario\StockService;
@@ -18,13 +18,13 @@ use Filament\Resources\Pages\ListRecords;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Builder;
 
-class ListKardex extends ListRecords
+class ListMovimientos extends ListRecords
 {
-    protected static string $resource = KardexResource::class;
+    protected static string $resource = MovimientoResource::class;
 
     public function getTitle(): string
     {
-        return 'Kardex: entradas y salidas';
+        return 'Movimientos: entradas y salidas';
     }
 
     protected function getHeaderActions(): array

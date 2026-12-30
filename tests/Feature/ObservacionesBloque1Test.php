@@ -8,7 +8,7 @@ use App\Enums\RolEmpresa;
 use App\Enums\TipoComprobante;
 use App\Filament\Resources\Comprobantes\Pages\CreateComprobante;
 use App\Filament\Resources\Comprobantes\Pages\EditComprobante;
-use App\Filament\Resources\Kardex\Pages\ListKardex;
+use App\Filament\Resources\Movimientos\Pages\ListMovimientos;
 use App\Filament\Resources\Productos\Pages\ManageProductos;
 use App\Filament\Resources\Series\Pages\ManageSeries;
 use App\Filament\Widgets\UltimosComprobantes;
@@ -159,7 +159,7 @@ class ObservacionesBloque1Test extends TestCase
         $this->empresa->update(['bloquear_venta_sin_stock' => true]);
         $exit = ['cantidad' => 41, 'motivo' => 'Delivery'];
 
-        Livewire::test(ListKardex::class)
+        Livewire::test(ListMovimientos::class)
             ->callAction('salida', ['producto_id' => $this->product()->id] + $exit)
             ->assertHasActionErrors(['cantidad']);
 

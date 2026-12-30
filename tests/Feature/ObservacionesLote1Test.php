@@ -7,8 +7,8 @@ use App\Filament\Resources\Comprobantes\Pages\CreateComprobante;
 use App\Filament\Resources\Comprobantes\Pages\EditComprobante;
 use App\Filament\Resources\Comprobantes\Pages\ViewComprobante;
 use App\Filament\Resources\GuiasRemision\GuiaRemisionResource;
-use App\Filament\Resources\Kardex\KardexResource;
-use App\Filament\Resources\Kardex\Pages\ListKardex;
+use App\Filament\Resources\Movimientos\MovimientoResource;
+use App\Filament\Resources\Movimientos\Pages\ListMovimientos;
 use App\Filament\Resources\Productos\Pages\ManageProductos;
 use App\Filament\Resources\Series\Pages\ManageSeries;
 use App\Models\Comprobante;
@@ -131,7 +131,7 @@ class ObservacionesLote1Test extends TestCase
     public function test_dispatch_guides_and_kardex_live_in_the_inventory_menu(): void
     {
         $this->assertSame('Inventario', GuiaRemisionResource::getNavigationGroup());
-        $this->assertSame('Inventario', KardexResource::getNavigationGroup());
+        $this->assertSame('Inventario', MovimientoResource::getNavigationGroup());
     }
 
     // INV-001
@@ -156,11 +156,11 @@ class ObservacionesLote1Test extends TestCase
     {
         $id = $this->producto('P002')->id;
 
-        Livewire::test(ListKardex::class)
+        Livewire::test(ListMovimientos::class)
             ->callAction('salida', ['producto_id' => $id, 'cantidad' => 2])
             ->assertHasActionErrors(['motivo' => 'required']);
 
-        Livewire::test(ListKardex::class)
+        Livewire::test(ListMovimientos::class)
             ->callAction('salida', ['producto_id' => $id, 'cantidad' => 2, 'motivo' => 'Muestra para cliente'])
             ->assertHasNoActionErrors();
 
@@ -171,7 +171,7 @@ class ObservacionesLote1Test extends TestCase
     {
         $this->empresa->update(['bloquear_venta_sin_stock' => true]);
 
-        Livewire::test(ListKardex::class)
+        Livewire::test(ListMovimientos::class)
             ->callAction('salida', ['producto_id' => $this->producto('P002')->id, 'cantidad' => 41, 'motivo' => 'Entrega']);
 
         $this->assertSame(40.0, (float) $this->producto('P002')->stock);

@@ -8,7 +8,7 @@ use App\Enums\TipoMovimientoStock;
 use App\Enums\UnidadMedida;
 use App\Filament\Concerns\AutorizaBorrado;
 use App\Filament\Concerns\EtiquetasEnEspanol;
-use App\Filament\Resources\Kardex\KardexResource;
+use App\Filament\Pages\Kardex;
 use App\Filament\Resources\Productos\Pages\ManageProductos;
 use App\Models\DetraccionCodigo;
 use App\Models\MovimientoStock;
@@ -249,7 +249,7 @@ class ProductoResource extends Resource
                     ->label('Ver movimientos')
                     ->icon('heroicon-o-arrows-up-down')
                     ->visible(fn (Producto $record) => $record->controla_stock)
-                    ->url(fn (Producto $record) => KardexResource::getUrl('index', ['filters' => ['producto_id' => ['value' => $record->id]]])),
+                    ->url(fn (Producto $record) => Kardex::getUrl(['filters' => ['producto_id' => ['value' => $record->id]]])),
                 EditAction::make(),
                 DeleteAction::make()->hidden(fn (Producto $record) => $record->tieneHistorial()),
             ])])

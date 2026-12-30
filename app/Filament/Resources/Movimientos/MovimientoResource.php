@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Filament\Resources\Kardex;
+namespace App\Filament\Resources\Movimientos;
 
 use App\Enums\Permiso;
 use App\Enums\TipoMovimientoStock;
@@ -8,7 +8,7 @@ use App\Filament\Concerns\AutorizaBorrado;
 use App\Filament\Concerns\EtiquetasEnEspanol;
 use App\Filament\Resources\Compras\CompraResource;
 use App\Filament\Resources\Comprobantes\ComprobanteResource;
-use App\Filament\Resources\Kardex\Pages\ListKardex;
+use App\Filament\Resources\Movimientos\Pages\ListMovimientos;
 use App\Models\MovimientoStock;
 use App\Models\Producto;
 use App\Services\Inventario\StockService;
@@ -23,27 +23,27 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 
-/** Kardex: historial de entradas y salidas de mercadería. Solo lectura. */
-class KardexResource extends Resource
+/** Every stock movement of every product. Read only; the per-product balance is App\Filament\Pages\Kardex. */
+class MovimientoResource extends Resource
 {
     use AutorizaBorrado;
     use EtiquetasEnEspanol;
 
     protected static ?string $model = MovimientoStock::class;
 
-    protected static ?string $slug = 'kardex';
+    protected static ?string $slug = 'movimientos';
 
     protected static string|BackedEnum|null $navigationIcon = null;
 
     protected static string|UnitEnum|null $navigationGroup = 'Inventario';
 
-    protected static ?string $navigationLabel = 'Kardex (movimientos)';
+    protected static ?string $navigationLabel = 'Movimientos';
 
     protected static ?int $navigationSort = 2;
 
     protected static ?string $modelLabel = 'movimiento';
 
-    protected static ?string $pluralModelLabel = 'kardex';
+    protected static ?string $pluralModelLabel = 'movimientos';
 
     protected static ?string $tenantRelationshipName = 'movimientosStock';
 
@@ -108,6 +108,6 @@ class KardexResource extends Resource
 
     public static function getPages(): array
     {
-        return ['index' => ListKardex::route('/')];
+        return ['index' => ListMovimientos::route('/')];
     }
 }
