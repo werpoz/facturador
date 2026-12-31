@@ -12,8 +12,7 @@ mkdir -p "$target.partial"
 trap 'rm -rf "$target.partial"' EXIT
 
 # The database goes first: every document it references already has its files on disk
-compose exec -T db sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysqldump -uroot --single-transaction --routines \
-    --no-tablespaces --add-drop-database --databases "$MYSQL_DATABASE"' | gzip > "$target.partial/database.sql.gz"
+compose exec -T db sh -c 'exec pg_dump -U "$POSTGRES_USER" --no-owner "$POSTGRES_DB"' | gzip > "$target.partial/database.sql.gz"
 compose exec -T app tar -C /app/storage -czf - app > "$target.partial/storage.tar.gz"
 
 gzip -t "$target.partial/database.sql.gz" "$target.partial/storage.tar.gz"

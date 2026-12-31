@@ -1,6 +1,6 @@
 FROM dunglas/frankenphp:1-php8.4 AS base
 
-RUN install-php-extensions intl bcmath gmp zip pdo_mysql pcntl opcache
+RUN install-php-extensions intl bcmath gmp zip pdo_pgsql pcntl opcache
 WORKDIR /app
 
 FROM base AS vendor

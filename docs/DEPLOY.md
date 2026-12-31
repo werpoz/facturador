@@ -5,7 +5,7 @@ El stack de `compose.prod.yaml`:
 | Servicio | Qué hace |
 |---|---|
 | `app` | FrankenPHP (Caddy + PHP 8.4). Sirve la aplicación y saca el certificado HTTPS solo. |
-| `db` | MySQL 8.4. No publica puertos. |
+| `db` | PostgreSQL 18. No publica puertos. |
 | `migrate` | Aplica las migraciones y termina. Los demás esperan a que acabe bien. |
 | `queue` | Envía comprobantes a SUNAT. |
 | `scheduler` | Reintenta envíos atascados y avisa cobros. |
@@ -34,7 +34,7 @@ docker compose --env-file docker/prod/app.env -f compose.prod.yaml exec app \
 
 **Guarda `APP_KEY` fuera del servidor** (por ejemplo en tu gestor de contraseñas). Sin ella, los tokens del PSE guardados no se pueden leer, y el respaldo no la incluye a propósito.
 
-`DB_PASSWORD` y `MYSQL_ROOT_PASSWORD` solo se aplican al crear la base por primera vez. Usa claves largas sin `$`.
+`DB_PASSWORD` solo se aplica al crear la base por primera vez. Usa claves largas sin `$`.
 
 ## Si el VPS ya tiene un proxy en los puertos 80 y 443
 

@@ -18,17 +18,17 @@ x-after-migrate: &after-migrate
 
 services:
   db:
-    image: mysql:8.4
+    image: postgres:18
     environment:
-      MYSQL_DATABASE: ${DB_DATABASE:?set it in the env file}
-      MYSQL_USER: ${DB_USERNAME:?set it in the env file}
-      MYSQL_PASSWORD: ${DB_PASSWORD:?set it in the env file}
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set it in the env file}
+      POSTGRES_DB: ${DB_DATABASE:?set it in the env file}
+      POSTGRES_USER: ${DB_USERNAME:?set it in the env file}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set it in the env file}
     volumes:
-      - db:/var/lib/mysql
+      # Since PostgreSQL 18 the image keeps each major version in a folder below this one
+      - db:/var/lib/postgresql
     healthcheck:
       # Over TCP: the temporary server used on first start only listens on the socket
-      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
       interval: 5s
       timeout: 5s
       retries: 30
