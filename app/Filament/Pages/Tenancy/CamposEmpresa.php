@@ -18,48 +18,72 @@ class CamposEmpresa
             ->description('Aparecen en tus comprobantes tal como los escribas aquí.')
             ->columns(['default' => 1, 'md' => 2, 'xl' => 4])
             ->schema([
-                TextInput::make('ruc')
-                    ->label('RUC')
-                    ->required()
-                    ->length(11)
-                    ->numeric()
-                    ->disabled(fn (?Empresa $record) => (bool) $record?->tieneDocumentosEmitidos())
-                    ->helperText(fn (?Empresa $record) => $record?->tieneDocumentosEmitidos() ? 'No se puede cambiar: ya hay documentos emitidos.' : null)
-                    ->rule('regex:/^(10|15|16|17|20)\d{9}$/')
-                    ->validationMessages(['regex' => 'El RUC debe empezar con 10, 15, 16, 17 o 20.'])
-                    ->unique(Empresa::class, 'ruc', ignoreRecord: true),
-                TextInput::make('razon_social')->label('Razón social')->required()->maxLength(255)->columnSpan(['xl' => 3]),
-                Select::make('regimen_tributario')
-                    ->label('Régimen tributario')
-                    ->options(RegimenTributario::class)
-                    ->default(RegimenTributario::Mype)
-                    ->required()
-                    ->helperText('Si no lo sabes, consúltalo en tu ficha RUC. En el Nuevo RUS solo se emiten boletas.')
-                    ->columnSpan(['md' => 2]),
-                TextInput::make('nombre_comercial')->label('Nombre comercial')->maxLength(255)->columnSpan(['md' => 2]),
-                TextInput::make('direccion')->label('Dirección fiscal')->maxLength(255)->columnSpanFull(),
-                TextInput::make('ubigeo')->label('Ubigeo')->length(6)->numeric()->placeholder('150101'),
-                TextInput::make('departamento'),
-                TextInput::make('provincia'),
-                TextInput::make('distrito'),
-                TextInput::make('telefono')->label('Teléfono')->tel(),
-                TextInput::make('email')->label('Correo')->email(),
-                TextInput::make('cuenta_detraccion')
-                    ->label('Cuenta de detracciones (Banco de la Nación)')
-                    ->maxLength(30)
-                    ->regex('/^[0-9-]+$/')
-                    ->helperText('Sin ella no se pueden emitir facturas con detracción.')
-                    ->columnSpan(['md' => 2]),
-                Toggle::make('bloquear_venta_sin_stock')
-                    ->label('No permitir vender sin stock')
-                    ->helperText('Apagado: se puede vender aunque el sistema marque cero (el stock queda en negativo y te avisa). Encendido: la venta se bloquea.')
-                    ->columnSpanFull(),
-                Toggle::make('reservar_stock_pedidos')
-                    ->label('Reservar stock en pedidos')
-                    ->helperText('Apagado: un pedido no toca el stock. Encendido: aparta las cantidades hasta que se facture o se anule. Vale para los pedidos nuevos.')
-                    ->columnSpanFull(),
-                FileUpload::make('logo')->image()->acceptedFileTypes(['image/png', 'image/jpeg', 'image/webp'])->disk('public')->directory('logos')->maxSize(1024)->columnSpanFull(),
+                ...self::identificacion(),
+                ...self::contacto(),
+                ...self::operacion(),
             ]);
+    }
+
+    /** Who the company is: the minimum to register it. */
+    public static function identificacion(): array
+    {
+        return [
+            TextInput::make('ruc')
+                ->label('RUC')
+                ->required()
+                ->length(11)
+                ->numeric()
+                ->disabled(fn (?Empresa $record) => (bool) $record?->tieneDocumentosEmitidos())
+                ->helperText(fn (?Empresa $record) => $record?->tieneDocumentosEmitidos() ? 'No se puede cambiar: ya hay documentos emitidos.' : null)
+                ->rule('regex:/^(10|15|16|17|20)\d{9}$/')
+                ->validationMessages(['regex' => 'El RUC debe empezar con 10, 15, 16, 17 o 20.'])
+                ->unique(Empresa::class, 'ruc', ignoreRecord: true),
+            TextInput::make('razon_social')->label('Razón social')->required()->maxLength(255)->columnSpan(['xl' => 3]),
+            Select::make('regimen_tributario')
+                ->label('Régimen tributario')
+                ->options(RegimenTributario::class)
+                ->default(RegimenTributario::Mype)
+                ->required()
+                ->helperText('Si no lo sabes, consúltalo en tu ficha RUC. En el Nuevo RUS solo se emiten boletas.')
+                ->columnSpan(['md' => 2]),
+            TextInput::make('nombre_comercial')->label('Nombre comercial')->maxLength(255)->columnSpan(['md' => 2]),
+        ];
+    }
+
+    /** Where it is and how to reach it. */
+    public static function contacto(): array
+    {
+        return [
+            TextInput::make('direccion')->label('Dirección fiscal')->maxLength(255)->columnSpanFull(),
+            TextInput::make('ubigeo')->label('Ubigeo')->length(6)->numeric()->placeholder('150101'),
+            TextInput::make('departamento'),
+            TextInput::make('provincia'),
+            TextInput::make('distrito'),
+            TextInput::make('telefono')->label('Teléfono')->tel(),
+            TextInput::make('email')->label('Correo')->email(),
+        ];
+    }
+
+    /** Preferences that can wait until the company is working. */
+    public static function operacion(): array
+    {
+        return [
+            TextInput::make('cuenta_detraccion')
+                ->label('Cuenta de detracciones (Banco de la Nación)')
+                ->maxLength(30)
+                ->regex('/^[0-9-]+$/')
+                ->helperText('Sin ella no se pueden emitir facturas con detracción.')
+                ->columnSpan(['md' => 2]),
+            Toggle::make('bloquear_venta_sin_stock')
+                ->label('No permitir vender sin stock')
+                ->helperText('Apagado: se puede vender aunque el sistema marque cero (el stock queda en negativo y te avisa). Encendido: la venta se bloquea.')
+                ->columnSpanFull(),
+            Toggle::make('reservar_stock_pedidos')
+                ->label('Reservar stock en pedidos')
+                ->helperText('Apagado: un pedido no toca el stock. Encendido: aparta las cantidades hasta que se facture o se anule. Vale para los pedidos nuevos.')
+                ->columnSpanFull(),
+            FileUpload::make('logo')->image()->acceptedFileTypes(['image/png', 'image/jpeg', 'image/webp'])->disk('public')->directory('logos')->maxSize(1024)->columnSpanFull(),
+        ];
     }
 
     public static function pse(): Section
