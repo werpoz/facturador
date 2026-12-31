@@ -18,6 +18,7 @@ use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Livewire\Attributes\Url;
 use UnitEnum;
 
 /** One product over a period: opening balance, what came in, what went out and closing balance. */
@@ -26,6 +27,10 @@ class Kardex extends Page implements HasTable
     use InteractsWithTable;
 
     protected string $view = 'filament.pages.table';
+
+    /** Bound to the URL so a product list link opens the kardex of that product. */
+    #[Url(as: 'filters')]
+    public ?array $tableFilters = null;
 
     protected static ?string $slug = 'kardex';
 

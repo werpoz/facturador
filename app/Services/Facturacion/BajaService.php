@@ -189,6 +189,12 @@ class BajaService
             // Al pasar a Anulado el observador devuelve el stock y reajusta la nota de venta
             $baja->comprobante->update(['estado' => EstadoComprobante::Anulado]);
 
+            // The operation never happened for SUNAT: what was taken at issue leaves the cash register.
+            // Collections recorded by hand stay, to be voided by whoever knows what was returned.
+            if (! $baja->comprobante->tipo_comprobante->esNota()) {
+                $baja->comprobante->venta?->pagos()->whereNull('anulado_at')->whereNull('fecha')->update(['anulado_at' => now()]);
+            }
+
             Bitacora::registrar('anuló', "Dio de baja {$baja->comprobante->numero}: {$baja->motivo}", $baja->comprobante);
         });
 

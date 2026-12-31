@@ -66,6 +66,17 @@ class Venta extends Model
         return $this->pagos->whereNull('anulado_at')->values();
     }
 
+    /**
+     * What an administrator may void by hand. Money taken at issue only once the sale is annulled,
+     * since a cash sale has no screen to record it again.
+     *
+     * @return Collection<int, Pago>
+     */
+    public function pagosAnulables(): Collection
+    {
+        return $this->estado === EstadoVenta::Anulada ? $this->pagosVigentes() : $this->cobrosVigentes();
+    }
+
     /** Payments recorded after the sale (not at the point of sale): these can be voided. */
     public function cobrosVigentes(): Collection
     {

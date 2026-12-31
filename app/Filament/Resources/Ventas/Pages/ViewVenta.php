@@ -65,11 +65,11 @@ class ViewVenta extends ViewRecord
                 ->label('Anular pago')
                 ->color('danger')
                 ->visible(fn (Venta $record) => Permisos::puede(Permiso::EmitirNotas)
-                    && $record->cobrosVigentes()->isNotEmpty())
+                    && $record->pagosAnulables()->isNotEmpty())
                 ->modalDescription('El importe vuelve al saldo pendiente. Úsalo si el pago se registró por error.')
                 ->schema([
                     Select::make('pago_id')->label('Pago')->required()
-                        ->options(fn (Venta $record) => $record->cobrosVigentes()->mapWithKeys(fn (Pago $p) => [
+                        ->options(fn (Venta $record) => $record->pagosAnulables()->mapWithKeys(fn (Pago $p) => [
                             $p->id => "{$p->fechaPago()->format('d/m/Y')} · {$p->medio->getLabel()} · {$p->monto}",
                         ])),
                 ])

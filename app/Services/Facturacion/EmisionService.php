@@ -18,6 +18,7 @@ use App\Models\Cuota;
 use App\Models\Empresa;
 use App\Models\GuiaRemision;
 use App\Models\LogEnvio;
+use App\Models\Pago;
 use App\Models\Producto;
 use App\Models\Venta;
 use App\Services\Inventario\StockService;
@@ -204,21 +205,43 @@ class EmisionService
      */
     private function registrarCobroAlContado(Comprobante $c): void
     {
-        if ($c->medio_pago === null || $c->forma_pago !== 'Contado' || $c->tipo_comprobante->esNota()
-            || ! BigDecimal::of($c->netoACobrar())->isPositive()) {
+        if ($c->tipo_comprobante->esNota()) {
             return;
         }
-        // The corrected copy of a rejected document: that money is already in the register
-        if ($c->reemplazaA?->venta?->pagos()->whereNull('anulado_at')->exists()) {
+        $contado = $c->forma_pago === 'Contado';
+        $anterior = null;
+
+        // The corrected copy of a rejected document takes over its automatic payment: the amount, the
+        // method or the payment terms may have changed. Collections recorded by hand are never touched.
+        if ($c->reemplaza_a_id) {
+            if ($contado && $c->medio_pago === null) {
+                return;
+            }
+            $automaticos = $c->venta->pagos()->whereNull('anulado_at')->whereNull('fecha');
+            $anterior = (clone $automaticos)->oldest('id')->first();
+            $automaticos->update(['anulado_at' => now()]);
+        }
+
+        if (! $contado || $c->medio_pago === null) {
+            return;
+        }
+        $pendiente = BigDecimal::of($c->netoACobrar())->minus($c->venta->pagos()->whereNull('anulado_at')->get()
+            ->reduce(fn (BigDecimal $suma, Pago $pago) => $suma->plus($pago->monto), BigDecimal::zero()));
+        if (! $pendiente->isPositive()) {
             return;
         }
 
-        $c->venta->pagos()->create([
+        $pago = $c->venta->pagos()->make([
             'empresa_id' => $c->empresa_id,
             'medio' => $c->medio_pago,
-            'monto' => (string) BigDecimal::of($c->netoACobrar())->toScale(2),
-            'user_id' => auth()->id(),
+            'monto' => (string) $pendiente->toScale(2),
+            // The money was received by whoever collected it first, on that day
+            'user_id' => $anterior?->user_id ?? auth()->id(),
         ]);
+        if ($anterior) {
+            $pago->created_at = $anterior->created_at;
+        }
+        $pago->save();
     }
 
     /**
@@ -736,6 +759,10 @@ class EmisionService
                 'user_id' => $userId,
                 'reemplaza_a_id' => $original->id,
             ]);
+            // A point of sale document keeps its payment method only on the payment itself
+            if ($copia->forma_pago === 'Contado' && $copia->medio_pago === null) {
+                $copia->medio_pago = $original->venta?->pagos()->whereNull('anulado_at')->whereNull('fecha')->first()?->medio;
+            }
             $copia->save();
 
             foreach ($original->items as $item) {
