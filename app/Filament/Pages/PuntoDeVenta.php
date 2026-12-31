@@ -178,7 +178,7 @@ class PuntoDeVenta extends Page
             'stock' => $producto->controla_stock ? $this->disponible($producto) : null,
             'producto_id' => $producto->id,
             'descripcion' => $producto->descripcion,
-            'precio' => number_format((float) $producto->precioConIgv(), 2, '.', ''),
+            'precio' => $this->precioDe($producto),
             'cantidad' => '1',
             'unidad' => $producto->unidad_medida->value,
             'afectacion' => $producto->tipo_afectacion_igv->value,
@@ -535,7 +535,7 @@ class PuntoDeVenta extends Page
     {
         foreach ($this->carrito as $clave => $linea) {
             if ($p = $this->catalogo()->find($linea['producto_id'])) {
-                $this->carrito[$clave]['precio'] = number_format((float) $p->precioConIgv(), 2, '.', '');
+                $this->carrito[$clave]['precio'] = $this->precioDe($p);
                 $this->carrito[$clave]['stock'] = $p->controla_stock ? $this->disponible($p) : null;
             }
         }
@@ -563,6 +563,14 @@ class PuntoDeVenta extends Page
     }
 
     // ───────────────────────── Utilidades ─────────────────────────
+
+    /** The same price the server charges, shown with at least 2 decimals. */
+    private function precioDe(Producto $producto): string
+    {
+        $precio = BigDecimal::of($producto->precioConIgv())->strippedOfTrailingZeros();
+
+        return (string) $precio->toScale(max(2, $precio->getScale()));
+    }
 
     /** Convierte lo que escriba el cajero en un número válido (o 0). */
     private function numero(mixed $valor): float

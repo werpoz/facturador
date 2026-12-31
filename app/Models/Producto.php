@@ -94,10 +94,10 @@ class Producto extends Model
         $valor = BigDecimal::of($final);
 
         if ($afectacion->pagaIgv()) {
-            $valor = $valor->dividedBy(BigDecimal::one()->plus(config('facturacion.igv', '0.18')), 4, RoundingMode::HalfUp);
+            $valor = $valor->dividedBy(BigDecimal::one()->plus(config('facturacion.igv', '0.18')), 10, RoundingMode::HalfUp);
         }
 
-        return (string) $valor->toScale(4, RoundingMode::HalfUp);
+        return (string) $valor->toScale(10, RoundingMode::HalfUp);
     }
 
     public function tieneHistorial(): bool
@@ -129,7 +129,7 @@ class Producto extends Model
         return [
             'unidad_medida' => UnidadMedida::class,
             'tipo_afectacion_igv' => TipoAfectacionIgv::class,
-            'precio_unitario' => 'decimal:4',
+            'precio_unitario' => 'decimal:10',
             'activo' => 'boolean',
             'controla_stock' => 'boolean',
             'stock' => 'decimal:4',

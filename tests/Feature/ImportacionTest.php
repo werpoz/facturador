@@ -71,10 +71,10 @@ class ImportacionTest extends TestCase
 
         $this->assertSame($antes + 2, $this->empresa->productos()->count());
         $c = $this->empresa->productos()->where('codigo', 'N001')->sole();
-        $this->assertSame(['10.0000', true, '25.0000'], [$c->precio_unitario, $c->controla_stock, $c->stock]);
+        $this->assertSame(['10.0000000000', true, '25.0000'], [$c->precio_unitario, $c->controla_stock, $c->stock]);
         $this->assertSame(1, $c->movimientos()->count());
         $l = $this->empresa->productos()->where('codigo', 'N002')->sole();
-        $this->assertSame(['45.0000', false], [$l->precio_unitario, $l->controla_stock]);
+        $this->assertSame(['45.0000000000', false], [$l->precio_unitario, $l->controla_stock]);
     }
 
     public function test_un_error_en_una_fila_no_importa_nada_y_dice_cual(): void
@@ -159,7 +159,7 @@ class ImportacionTest extends TestCase
 
         $leidos = $this->empresa->productos()->whereIn('codigo', ['M1', 'M2', 'M3'])->orderBy('codigo')->get()
             ->map(fn ($p) => [$p->precio_unitario, $p->stock])->all();
-        $this->assertSame([['1250.0000', '1000.0000'], ['1250.5000', '0.5000'], ['1250000.7500', '11.8000']], $leidos);
+        $this->assertSame([['1250.0000000000', '1000.0000'], ['1250.5000000000', '0.5000'], ['1250000.7500000000', '11.8000']], $leidos);
     }
 
     public function test_el_error_nombra_la_fila_real_aunque_haya_filas_en_blanco(): void

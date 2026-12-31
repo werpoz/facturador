@@ -12,6 +12,7 @@ use Database\Seeders\DatabaseSeeder;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -42,7 +43,7 @@ class PrecioSinIgvTest extends TestCase
     {
         $this->assertSame('2948.8200', $this->producto('P001')->precioConIgv(), 'Gravado: 2499.00 + 18%');
         $this->assertSame('45.0000', $this->producto('L001')->precioConIgv(), 'Exonerado: no paga IGV');
-        $this->assertSame('2499.0000', $this->producto('P001')->precio_unitario, 'El catálogo conserva el precio base');
+        $this->assertSame('2499.0000000000', $this->producto('P001')->precio_unitario, 'El catálogo conserva el precio base');
     }
 
     public function test_la_venta_cobra_el_precio_base_mas_igv(): void
@@ -65,10 +66,10 @@ class PrecioSinIgvTest extends TestCase
         $editar = fn () => $tabla->mountAction(TestAction::make('edit')->table($laptop));
 
         // Al abrir, el precio al cliente ya viene calculado
-        $editar()->assertSchemaStateSet(['precio_unitario' => '2499.0000', 'precio_con_igv' => '2948.82']);
+        $editar()->assertSchemaStateSet(['precio_unitario' => '2499.00', 'precio_con_igv' => '2948.82']);
 
         // Cambiar lo que paga el cliente ajusta el precio base
-        $editar()->fillForm(['precio_con_igv' => '100'])->assertSchemaStateSet(['precio_unitario' => '84.7458']);
+        $editar()->fillForm(['precio_con_igv' => '100'])->assertSchemaStateSet(['precio_unitario' => '84.7457627119']);
 
         // Cambiar el precio base ajusta lo que paga el cliente
         $editar()->fillForm(['precio_unitario' => '200'])->assertSchemaStateSet(['precio_con_igv' => '236.00']);
@@ -86,7 +87,57 @@ class PrecioSinIgvTest extends TestCase
             ->assertHasNoActionErrors();
 
         $laptop->refresh();
-        $this->assertSame('84.7458', $laptop->precio_unitario);
+        $this->assertSame('84.7457627119', $laptop->precio_unitario);
         $this->assertSame('100.0000', $laptop->precioConIgv(), 'Ida y vuelta sin perder centavos');
+    }
+
+    private function servicioDe(string $base): Producto
+    {
+        $servicio = $this->producto('S001');
+        $servicio->update(['precio_unitario' => $base]);
+
+        return $servicio->refresh();
+    }
+
+    private function venderCien(Producto $producto): Comprobante
+    {
+        Livewire::test(PuntoDeVenta::class)
+            ->call('agregar', $producto->id)
+            ->set('carrito.p'.$producto->id.'.cantidad', '100')
+            ->call('cobrar')
+            ->assertSee('Venta registrada');
+
+        return Comprobante::sole();
+    }
+
+    public function test_un_precio_con_igv_de_dos_decimales_vuelve_exacto(): void
+    {
+        $producto = $this->servicioDe(Producto::quitarIgv('1.00', $this->producto('S001')->tipo_afectacion_igv));
+
+        $this->assertSame('1.0000', $producto->precioConIgv());
+        $this->assertSame('100.00', $this->venderCien($producto)->total);
+    }
+
+    public function test_el_punto_de_venta_cobra_un_precio_con_mas_de_dos_decimales(): void
+    {
+        // 0.85 + IGV = 1.003: the cart must use the same price the server charges
+        $this->assertSame('100.30', $this->venderCien($this->servicioDe('0.85'))->total);
+    }
+
+    public function test_la_migracion_repara_solo_los_precios_cortados_a_cuatro_decimales(): void
+    {
+        $cortado = $this->producto('S001');
+        $escrito = $this->producto('P001');
+        $exonerado = $this->producto('L001');
+        DB::table('productos')->where('id', $cortado->id)->update(['precio_unitario' => '0.8475']);
+        DB::table('productos')->where('id', $escrito->id)->update(['precio_unitario' => '0.85']);
+        DB::table('productos')->where('id', $exonerado->id)->update(['precio_unitario' => '0.8475']);
+
+        (require database_path('migrations/2026_12_31_000001_precio_producto_con_10_decimales.php'))->repararPrecios();
+
+        $this->assertSame('0.8474576271', $cortado->refresh()->precio_unitario);
+        $this->assertSame('1.0000', $cortado->precioConIgv());
+        $this->assertSame('0.8500000000', $escrito->refresh()->precio_unitario, 'A base price typed as such stays');
+        $this->assertSame('0.8475000000', $exonerado->refresh()->precio_unitario, 'No IGV, nothing was cut');
     }
 }

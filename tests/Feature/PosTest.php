@@ -235,7 +235,7 @@ class PosTest extends TestCase
             ->set('carrito.p'.$mouse->id.'.precio', '0.10') // intento de manipular el precio desde el navegador
             ->call('cobrar')
             ->assertNotified('No se pudo registrar la venta') // no se cobra un monto distinto al real
-            ->assertSet('carrito.p'.$mouse->id.'.precio', '70.68') // y el precio vuelve al del catálogo
+            ->assertSet('carrito.p'.$mouse->id.'.precio', '70.682') // y el precio vuelve al del catálogo
             ->call('cobrar')
             ->assertSee('Venta registrada');
 
@@ -305,7 +305,7 @@ class PosTest extends TestCase
             ->call('incrementar', $clave)
             ->assertSet("carrito.{$clave}.cantidad", '2')
             ->set("carrito.{$clave}.cantidad", '2,5')   // coma decimal, como se escribe en Perú
-            ->assertSee('176.70')
+            ->assertSee('176.71')            // 2.5 x 70.682, the amount the server charges
             ->call('decrementar', $clave)
             ->assertSet("carrito.{$clave}.cantidad", '1.5')
             ->call('decrementar', $clave)

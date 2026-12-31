@@ -17,6 +17,7 @@ use App\Services\Inventario\Reservas;
 use App\Services\Inventario\StockService;
 use App\Support\Permisos;
 use BackedEnum;
+use Brick\Math\BigDecimal;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
@@ -104,9 +105,10 @@ class ProductoResource extends Resource
                 ->helperText('Es el que se guarda en el catálogo.')
                 ->numeric()
                 ->minValue(0)
-                ->step('0.0001')
+                ->step('any')
                 ->prefix('S/')
                 ->required()
+                ->formatStateUsing(fn ($state) => self::sinCerosDeSobra($state))
                 ->live(onBlur: true)
                 ->afterStateUpdated(fn (Get $get, Set $set, $state) => $set('precio_con_igv', self::convertir($state, $get('tipo_afectacion_igv'), true))),
             TextInput::make('precio_con_igv')
@@ -186,7 +188,18 @@ class ProductoResource extends Resource
 
         return $sumar
             ? number_format((float) $resultado, 2, '.', '')
-            : number_format((float) $resultado, max(2, strlen(rtrim(substr($resultado, strpos($resultado, '.') + 1), '0'))), '.', '');
+            : self::sinCerosDeSobra($resultado);
+    }
+
+    private static function sinCerosDeSobra(mixed $precio): ?string
+    {
+        if (! is_numeric($precio)) {
+            return null;
+        }
+
+        $valor = BigDecimal::of((string) $precio)->strippedOfTrailingZeros();
+
+        return (string) $valor->toScale(max(2, $valor->getScale()));
     }
 
     public static function table(Table $table): Table
