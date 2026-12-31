@@ -24,7 +24,7 @@ class EmisionTest extends TestCase
     {
         parent::setUp();
         $this->seed(DatabaseSeeder::class);
-        $this->empresa = Empresa::first();
+        $this->empresa = Empresa::oldest('id')->first();
     }
 
     private function borrador(TipoComprobante $tipo, string $serie, TipoDocumentoIdentidad $doc, string $precio = '118'): Comprobante
@@ -93,7 +93,7 @@ class EmisionTest extends TestCase
     {
         $c = app(EmisionService::class)->emitir($this->borrador(TipoComprobante::Boleta, 'B001', TipoDocumentoIdentidad::Dni));
 
-        $this->actingAs(User::first())
+        $this->actingAs(User::oldest('id')->first())
             ->get(route('comprobantes.imprimir', $c))
             ->assertOk()
             ->assertSee('B001-00000001')

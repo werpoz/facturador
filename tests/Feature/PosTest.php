@@ -33,7 +33,7 @@ class PosTest extends TestCase
     {
         parent::setUp();
         $this->seed(DatabaseSeeder::class);
-        $this->empresa = Empresa::first();
+        $this->empresa = Empresa::oldest('id')->first();
         $this->entrarComo('vendedor@demo.pe'); // el POS es la herramienta del vendedor
     }
 

@@ -30,7 +30,7 @@ class EnvioClienteTest extends TestCase
     {
         parent::setUp();
         $this->seed(DatabaseSeeder::class);
-        $this->empresa = Empresa::first();
+        $this->empresa = Empresa::oldest('id')->first();
         $this->actingAs(User::where('email', 'vendedor@demo.pe')->firstOrFail());
         Filament::setCurrentPanel('admin');
         Filament::setTenant($this->empresa);

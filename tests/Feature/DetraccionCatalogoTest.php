@@ -16,7 +16,7 @@ class DetraccionCatalogoTest extends TestCase
     public function test_only_the_platform_owner_edits_the_code_table(): void
     {
         $this->seed(DatabaseSeeder::class);
-        $user = User::first();
+        $user = User::oldest('id')->first();
 
         $user->forceFill(['es_superadmin' => false])->save();
         $this->actingAs($user);

@@ -66,7 +66,7 @@ class FlujosTest extends TestCase
     {
         parent::setUp();
         $this->seed(DatabaseSeeder::class);
-        $this->empresa = Empresa::first();
+        $this->empresa = Empresa::oldest('id')->first();
         $this->svc = app(EmisionService::class);
         config(['facturacion.proveedores.caido' => ProveedorCaido::class, 'facturacion.proveedores.disponible' => ProveedorDisponible::class]);
     }

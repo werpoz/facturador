@@ -153,7 +153,8 @@ class ComprobantesTable
             return $query->where('serie', $m[1])->where('correlativo', (int) $m[2]);
         }
         if (preg_match('/^0*(\d+)$/', $search, $m)) {
-            return $query->where('correlativo', (int) $m[1]);
+            // Longer numbers are a RUC or DNI: they do not fit the column and PostgreSQL rejects the query
+            return $query->whereIn('correlativo', strlen($m[1]) > 8 ? [] : [(int) $m[1]]);
         }
 
         return $query->where('serie', 'like', $search.'%');

@@ -73,7 +73,7 @@ class GuiaRemisionForm
                     ->searchable()->live()
                     ->getOptionLabelUsing(fn ($value) => Cliente::query()->where('empresa_id', Filament::getTenant()?->id)->find($value)?->etiqueta)
                     ->getSearchResultsUsing(fn (string $busqueda) => Cliente::query()->where('empresa_id', Filament::getTenant()?->id)
-                        ->where(fn ($q) => $q->where('numero_documento', 'like', "%{$busqueda}%")->orWhere('razon_social', 'like', "%{$busqueda}%"))
+                        ->where(fn ($q) => $q->whereLike('numero_documento', "%{$busqueda}%")->orWhereLike('razon_social', "%{$busqueda}%"))
                         ->limit(20)->get()->mapWithKeys(fn (Cliente $c) => [$c->id => $c->etiqueta]))
                     ->afterStateUpdated(function (Set $set, ?int $state) {
                         if ($c = $state ? Cliente::query()->where('empresa_id', Filament::getTenant()?->id)->find($state) : null) {
@@ -138,7 +138,7 @@ class GuiaRemisionForm
                     ->schema([
                         Select::make('producto_id')->label('Producto')->searchable()->native(false)->columnSpan(['md' => 2])
                             ->getSearchResultsUsing(fn (string $busqueda) => Producto::query()->where('empresa_id', Filament::getTenant()?->id)
-                                ->where(fn ($q) => $q->where('descripcion', 'like', "%{$busqueda}%")->orWhere('codigo', 'like', "%{$busqueda}%"))
+                                ->where(fn ($q) => $q->whereLike('descripcion', "%{$busqueda}%")->orWhereLike('codigo', "%{$busqueda}%"))
                                 ->limit(20)->pluck('descripcion', 'id'))
                             ->getOptionLabelUsing(fn ($value) => Producto::find($value)?->descripcion)
                             ->live()

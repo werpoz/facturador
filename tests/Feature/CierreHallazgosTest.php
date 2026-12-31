@@ -35,7 +35,7 @@ class CierreHallazgosTest extends TestCase
     {
         parent::setUp();
         $this->seed(DatabaseSeeder::class);
-        $this->empresa = Empresa::first();
+        $this->empresa = Empresa::oldest('id')->first();
         $this->svc = app(EmisionService::class);
         $this->actingAs(User::where('email', 'admin@demo.pe')->first());
         Filament::setCurrentPanel('admin');
@@ -129,7 +129,7 @@ class CierreHallazgosTest extends TestCase
 
         // Borrado directo en la base, saltándose toda la aplicación
         try {
-            DB::table('productos')->where('id', $mouse->id)->delete();
+            DB::transaction(fn () => DB::table('productos')->where('id', $mouse->id)->delete());
             $this->fail('La base de datos debió impedirlo');
         } catch (QueryException $e) {
             $this->assertStringContainsStringIgnoringCase('foreign key', $e->getMessage());
@@ -145,7 +145,7 @@ class CierreHallazgosTest extends TestCase
         $bitacora = Bitacora::where('empresa_id', $this->empresa->id)->count();
 
         try {
-            DB::table('empresas')->where('id', $this->empresa->id)->delete();
+            DB::transaction(fn () => DB::table('empresas')->where('id', $this->empresa->id)->delete());
             $this->fail('La base de datos debió impedirlo');
         } catch (QueryException $e) {
             $this->assertStringContainsStringIgnoringCase('foreign key', $e->getMessage());

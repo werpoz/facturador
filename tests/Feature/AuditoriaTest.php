@@ -50,7 +50,7 @@ class AuditoriaTest extends TestCase
     {
         parent::setUp();
         $this->seed(DatabaseSeeder::class);
-        $this->empresa = Empresa::first();
+        $this->empresa = Empresa::oldest('id')->first();
         $this->svc = app(EmisionService::class);
     }
 
@@ -276,7 +276,7 @@ class AuditoriaTest extends TestCase
         $c = $this->vender([['P002', 1]]);
         $c->cliente->update(['razon_social' => 'OTRO NOMBRE', 'numero_documento' => '99999999']);
 
-        $this->actingAs(User::first())->get(route('comprobantes.imprimir', $c))
+        $this->actingAs(User::oldest('id')->first())->get(route('comprobantes.imprimir', $c))
             ->assertSee('JUAN PÉREZ QUISPE')->assertSee('45678912')
             ->assertDontSee('OTRO NOMBRE')->assertDontSee('99999999');
 

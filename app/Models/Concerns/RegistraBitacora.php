@@ -62,6 +62,8 @@ trait RegistraBitacora
         return match (true) {
             $valor instanceof BackedEnum => $valor->value,
             $valor instanceof DateTimeInterface => $valor->format('Y-m-d H:i:s'),
+            // A decimal(…,10) column reads back as "59.9000000000": keep at least two decimals
+            is_string($valor) && preg_match('/^-?\d+\.\d{5,}$/', $valor) === 1 => preg_replace('/(\.\d{2}\d*?)0+$/', '$1', $valor),
             default => $valor,
         };
     }

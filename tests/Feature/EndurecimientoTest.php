@@ -34,8 +34,8 @@ class EndurecimientoTest extends TestCase
     {
         parent::setUp();
         $this->seed(DatabaseSeeder::class);
-        $this->company = Empresa::first();
-        $this->user = User::first();
+        $this->company = Empresa::oldest('id')->first();
+        $this->user = User::oldest('id')->first();
     }
 
     private function document(): Comprobante

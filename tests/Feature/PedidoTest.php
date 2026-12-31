@@ -45,8 +45,8 @@ class PedidoTest extends TestCase
     {
         parent::setUp();
         $this->seed(DatabaseSeeder::class);
-        $this->empresa = Empresa::first();
-        $this->como(User::first());
+        $this->empresa = Empresa::oldest('id')->first();
+        $this->como(User::oldest('id')->first());
     }
 
     private function como(User $user): void

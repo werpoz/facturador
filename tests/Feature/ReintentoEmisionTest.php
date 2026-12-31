@@ -27,7 +27,7 @@ class ReintentoEmisionTest extends TestCase
     public function test_un_reintento_por_bloqueo_no_deja_la_serie_trabada(): void
     {
         $this->seed(DatabaseSeeder::class);
-        $empresa = Empresa::first();
+        $empresa = Empresa::oldest('id')->first();
         $svc = app(EmisionService::class);
 
         $borrador = function () use ($empresa) {

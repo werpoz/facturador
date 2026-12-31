@@ -43,7 +43,7 @@ class GuiaRemisionTest extends TestCase
     {
         parent::setUp();
         $this->seed(DatabaseSeeder::class);
-        $this->empresa = Empresa::first();
+        $this->empresa = Empresa::oldest('id')->first();
         $this->guias = app(GuiaService::class);
         $this->actingAs(User::where('email', 'admin@demo.pe')->firstOrFail());
         $this->empresa->series()->create(['tipo_comprobante' => TipoComprobante::Guia, 'serie' => 'T001']);

@@ -33,8 +33,8 @@ class CobroVentaTest extends TestCase
         parent::setUp();
         $this->travelTo('2026-03-10 09:00');
         $this->seed(DatabaseSeeder::class);
-        $this->empresa = Empresa::first();
-        $this->como(User::first());
+        $this->empresa = Empresa::oldest('id')->first();
+        $this->como(User::oldest('id')->first());
     }
 
     private function como(User $user): void

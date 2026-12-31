@@ -29,7 +29,7 @@ class ImportacionTest extends TestCase
     {
         parent::setUp();
         $this->seed(DatabaseSeeder::class);
-        $this->empresa = Empresa::first();
+        $this->empresa = Empresa::oldest('id')->first();
         $this->entrar('admin@demo.pe');
     }
 

@@ -42,7 +42,7 @@ class BajaTest extends TestCase
     {
         parent::setUp();
         $this->seed(DatabaseSeeder::class);
-        $this->empresa = Empresa::first();
+        $this->empresa = Empresa::oldest('id')->first();
         $this->emision = app(EmisionService::class);
         $this->bajas = app(BajaService::class);
         $this->actingAs(User::where('email', 'admin@demo.pe')->firstOrFail());

@@ -16,7 +16,7 @@ $app = require __DIR__.'/../../bootstrap/app.php';
 $app->make(Kernel::class)->bootstrap();
 
 auth()->login(User::where('email', 'admin@demo.pe')->firstOrFail());
-$empresa = Empresa::first();
+$empresa = Empresa::oldest('id')->first();
 $productos = $empresa->productos()->where('controla_stock', true)->orderBy('id')->limit(2)->pluck('id')->all();
 $proveedor = $empresa->proveedores()->firstOrFail()->id;
 $proceso = getmypid() % 1000; // serie distinta por proceso: no compiten por el mismo documento

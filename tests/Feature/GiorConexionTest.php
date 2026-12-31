@@ -28,7 +28,7 @@ class GiorConexionTest extends TestCase
     {
         parent::setUp();
         $this->seed(DatabaseSeeder::class);
-        $this->empresa = Empresa::first();
+        $this->empresa = Empresa::oldest('id')->first();
         $this->empresa->update(['pse_proveedor' => 'gior', 'pse_usuario' => 'USER20000000001', 'pse_password' => 'clave-secreta']);
 
         $this->actingAs(User::where('email', 'admin@demo.pe')->firstOrFail());

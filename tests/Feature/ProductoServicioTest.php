@@ -25,7 +25,7 @@ class ProductoServicioTest extends TestCase
         parent::setUp();
 
         $this->seed(DatabaseSeeder::class);
-        $this->empresa = Empresa::firstOrFail();
+        $this->empresa = Empresa::oldest('id')->firstOrFail();
         $this->actingAs(User::where('email', 'admin@demo.pe')->firstOrFail());
         Filament::setTenant($this->empresa);
     }

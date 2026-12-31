@@ -41,9 +41,9 @@ class DetraccionTest extends TestCase
         parent::setUp();
         $this->travelTo('2026-03-10 09:00');
         $this->seed(DatabaseSeeder::class);
-        $this->empresa = Empresa::first();
+        $this->empresa = Empresa::oldest('id')->first();
         $this->empresa->update(['cuenta_detraccion' => '00-059-001280']);
-        $this->actingAs(User::first());
+        $this->actingAs(User::oldest('id')->first());
         Filament::setCurrentPanel('admin');
         Filament::setTenant($this->empresa);
         Filament::bootCurrentPanel();

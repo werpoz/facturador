@@ -32,7 +32,7 @@ class CobrosTest extends TestCase
         parent::setUp();
         $this->travelTo('2026-03-10 09:00');
         $this->seed(DatabaseSeeder::class);
-        $this->empresa = Empresa::first();
+        $this->empresa = Empresa::oldest('id')->first();
         $this->actingAs(User::where('email', 'admin@demo.pe')->firstOrFail());
         $this->panel('backoffice');
     }

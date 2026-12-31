@@ -22,7 +22,7 @@ $app = require __DIR__.'/../../bootstrap/app.php';
 $app->make(Kernel::class)->bootstrap();
 
 const LIMIT = 10;
-$company = Empresa::first();
+$company = Empresa::oldest('id')->first();
 
 if ($argv[1] === 'preparar') {
     $company->suscripcion()->updateOrCreate([], ['limite_documentos' => LIMIT, 'limite_usuarios' => null, 'precio' => 1,

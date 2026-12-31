@@ -34,8 +34,8 @@ class CotizacionTest extends TestCase
     {
         parent::setUp();
         $this->seed(DatabaseSeeder::class);
-        $this->empresa = Empresa::first();
-        $this->como(User::first());
+        $this->empresa = Empresa::oldest('id')->first();
+        $this->como(User::oldest('id')->first());
     }
 
     private function como(User $user): void
@@ -194,7 +194,7 @@ class CotizacionTest extends TestCase
             $this->assertSame(0, Comprobante::count());
         }
 
-        $this->como(User::first());
+        $this->como(User::oldest('id')->first());
         $this->assertSame('94.40', $this->convertir($cot->fresh())->total);
     }
 

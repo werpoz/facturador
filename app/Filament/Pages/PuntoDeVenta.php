@@ -122,10 +122,10 @@ class PuntoDeVenta extends Page
 
         return $this->catalogo()
             ->when($q !== '', fn ($query) => $query->where(fn ($w) => $w
-                ->where('descripcion', 'like', "%{$q}%")
-                ->orWhere('nombre', 'like', "%{$q}%")
-                ->orWhere('codigo', 'like', "%{$q}%")
-                ->orWhere('codigo_barras', 'like', "%{$q}%")))
+                ->whereLike('descripcion', "%{$q}%")
+                ->orWhereLike('nombre', "%{$q}%")
+                ->orWhereLike('codigo', "%{$q}%")
+                ->orWhereLike('codigo_barras', "%{$q}%")))
             ->orderBy('descripcion')
             ->limit(60)
             ->get();
@@ -375,7 +375,7 @@ class PuntoDeVenta extends Page
 
         return Cliente::query()
             ->where('empresa_id', Filament::getTenant()->id)
-            ->where(fn ($w) => $w->where('numero_documento', 'like', "{$q}%")->orWhere('razon_social', 'like', "%{$q}%"))
+            ->where(fn ($w) => $w->whereLike('numero_documento', "{$q}%")->orWhereLike('razon_social', "%{$q}%"))
             ->orderBy('razon_social')
             ->limit(5)
             ->get();

@@ -32,7 +32,7 @@ class GiorFlujoTest extends TestCase
         parent::setUp();
         Storage::fake('local');
         $this->seed(DatabaseSeeder::class);
-        $this->empresa = Empresa::first();
+        $this->empresa = Empresa::oldest('id')->first();
         $this->svc = app(EmisionService::class);
     }
 

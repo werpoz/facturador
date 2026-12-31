@@ -39,8 +39,8 @@ class SuscripcionTest extends TestCase
     {
         parent::setUp();
         $this->seed(DatabaseSeeder::class);
-        $this->empresa = Empresa::first();
-        $this->actingAs(User::first());
+        $this->empresa = Empresa::oldest('id')->first();
+        $this->actingAs(User::oldest('id')->first());
         Filament::setCurrentPanel('admin');
         Filament::setTenant($this->empresa);
     }

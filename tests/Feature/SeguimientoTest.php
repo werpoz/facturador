@@ -35,7 +35,7 @@ class SeguimientoTest extends TestCase
     {
         parent::setUp();
         $this->seed(DatabaseSeeder::class);
-        $this->empresa = Empresa::first();
+        $this->empresa = Empresa::oldest('id')->first();
         $this->svc = app(EmisionService::class);
         $this->vendedor = User::where('email', 'vendedor@demo.pe')->firstOrFail();
         $this->conectarGiorDePrueba($this->empresa);

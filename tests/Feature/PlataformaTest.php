@@ -31,7 +31,7 @@ class PlataformaTest extends TestCase
     {
         parent::setUp();
         $this->seed(DatabaseSeeder::class);
-        $this->empresa = Empresa::first();
+        $this->empresa = Empresa::oldest('id')->first();
         $this->como('admin@demo.pe');
     }
 

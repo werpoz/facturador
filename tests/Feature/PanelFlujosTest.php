@@ -33,8 +33,8 @@ class PanelFlujosTest extends TestCase
     {
         parent::setUp();
         $this->seed(DatabaseSeeder::class);
-        $this->empresa = Empresa::first();
-        $this->entrarComo(User::first(), $this->empresa);
+        $this->empresa = Empresa::oldest('id')->first();
+        $this->entrarComo(User::oldest('id')->first(), $this->empresa);
     }
 
     private function entrarComo(User $user, ?Empresa $empresa): void

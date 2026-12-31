@@ -266,8 +266,8 @@ class ComprobanteForm
                                 self::referenciables()->where(fn (Builder $query) => $query
                                     ->where(fn (Builder $numero) => ComprobantesTable::buscarNumero($numero, $search))
                                     ->orWhereHas('cliente', fn (Builder $cliente) => $cliente
-                                        ->where('razon_social', 'like', "%{$search}%")
-                                        ->orWhere('numero_documento', 'like', "{$search}%")))
+                                        ->whereLike('razon_social', "%{$search}%")
+                                        ->orWhereLike('numero_documento', "{$search}%")))
                                     ->limit(50)))
                             ->getOptionLabelUsing(fn ($value) => self::opcionesReferencia(self::referenciables()->whereKey($value))[$value] ?? null)
                             ->searchable()

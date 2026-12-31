@@ -20,7 +20,7 @@ require __DIR__.'/../../vendor/autoload.php';
 $app = require __DIR__.'/../../bootstrap/app.php';
 $app->make(Kernel::class)->bootstrap();
 
-$e = Empresa::first();
+$e = Empresa::oldest('id')->first();
 $svc = app(EmisionService::class);
 $ok = 0;
 $err = 0;

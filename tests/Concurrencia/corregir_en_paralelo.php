@@ -19,7 +19,7 @@ $app = require __DIR__.'/../../bootstrap/app.php';
 $app->make(Kernel::class)->bootstrap();
 
 if ($argv[1] === 'preparar') {
-    $company = Empresa::first();
+    $company = Empresa::oldest('id')->first();
     $series = $company->series()->where('serie', 'B001')->first();
     $document = $company->comprobantes()->create(['cliente_id' => $company->clientes()->where('tipo_documento', '1')->value('id'),
         'serie_id' => $series->id, 'tipo_comprobante' => TipoComprobante::Boleta, 'serie' => $series->serie,

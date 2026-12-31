@@ -42,8 +42,8 @@ class AnticipoTest extends TestCase
         parent::setUp();
         $this->travelTo('2026-03-10 09:00');
         $this->seed(DatabaseSeeder::class);
-        $this->empresa = Empresa::first();
-        $this->actingAs(User::first());
+        $this->empresa = Empresa::oldest('id')->first();
+        $this->actingAs(User::oldest('id')->first());
         Filament::setCurrentPanel('admin');
         Filament::setTenant($this->empresa);
         Filament::bootCurrentPanel();

@@ -22,7 +22,7 @@ $app = require __DIR__.'/../../bootstrap/app.php';
 $app->make(Kernel::class)->bootstrap();
 
 auth()->login(User::where('email', 'admin@demo.pe')->firstOrFail());
-$empresa = Empresa::first();
+$empresa = Empresa::oldest('id')->first();
 
 if ($argv[1] === 'preparar') {
     $cliente = $empresa->clientes()->where('tipo_documento', TipoDocumentoIdentidad::Ruc)->firstOrFail();

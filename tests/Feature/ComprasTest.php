@@ -39,7 +39,7 @@ class ComprasTest extends TestCase
     {
         parent::setUp();
         $this->seed(DatabaseSeeder::class);
-        $this->empresa = Empresa::first();
+        $this->empresa = Empresa::oldest('id')->first();
         $this->entrarComo('admin@demo.pe');
         $this->svc = app(CompraService::class);
         $this->proveedor = $this->empresa->proveedores()->firstOrCreate(

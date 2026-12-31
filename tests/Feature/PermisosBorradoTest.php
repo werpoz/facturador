@@ -28,7 +28,7 @@ class PermisosBorradoTest extends TestCase
     {
         parent::setUp();
         $this->seed(DatabaseSeeder::class);
-        $this->empresa = Empresa::first();
+        $this->empresa = Empresa::oldest('id')->first();
     }
 
     private function entrarComo(string $email): void

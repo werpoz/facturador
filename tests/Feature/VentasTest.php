@@ -42,7 +42,7 @@ class VentasTest extends TestCase
     {
         parent::setUp();
         $this->seed(DatabaseSeeder::class);
-        $this->empresa = Empresa::first();
+        $this->empresa = Empresa::oldest('id')->first();
         $this->svc = app(EmisionService::class);
     }
 
@@ -229,7 +229,7 @@ class VentasTest extends TestCase
 
     public function test_nuevo_rus_en_la_interfaz_no_ofrece_facturas(): void
     {
-        $this->actingAs(User::first());
+        $this->actingAs(User::oldest('id')->first());
         Filament::setCurrentPanel('admin');
         Filament::setTenant(null);
         Filament::bootCurrentPanel();
@@ -257,7 +257,7 @@ class VentasTest extends TestCase
 
     public function test_pantalla_de_ventas_y_acciones_en_lenguaje_simple(): void
     {
-        $this->actingAs(User::first());
+        $this->actingAs(User::oldest('id')->first());
         Filament::setCurrentPanel('admin');
         Filament::setTenant($this->empresa);
         Filament::bootCurrentPanel();

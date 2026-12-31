@@ -35,7 +35,7 @@ class AdministrarClienteTest extends TestCase
     {
         parent::setUp();
         $this->seed(DatabaseSeeder::class);
-        $this->empresa = Empresa::first();
+        $this->empresa = Empresa::oldest('id')->first();
         $this->actingAs(User::where('email', 'admin@demo.pe')->firstOrFail());
         $this->panel('backoffice');
     }

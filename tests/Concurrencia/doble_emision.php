@@ -23,7 +23,7 @@ require __DIR__.'/../../vendor/autoload.php';
 $app = require __DIR__.'/../../bootstrap/app.php';
 $app->make(Kernel::class)->bootstrap();
 
-$empresa = Empresa::first();
+$empresa = Empresa::oldest('id')->first();
 $svc = app(EmisionService::class);
 $mouse = $empresa->productos()->where('codigo', 'P002')->first();
 
