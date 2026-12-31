@@ -44,7 +44,7 @@ class BajaService
 
         return match (true) {
             $c->correlativo === null => 'Todavía no se emitió.',
-            $c->es_anticipo && app(AnticipoService::class)->usadoEn($c) !== null => 'Este anticipo ya se descontó en la factura final.',
+            $c->es_anticipo && ($final = app(AnticipoService::class)->usadoEn($c)) !== null => "Este anticipo ya se descontó: anula primero {$final->numero}.",
             $c->tipo_comprobante->esNota() && ! $esDeFactura => 'Las notas de boletas todavía no se pueden anular desde aquí.',
             ! $esDeFactura && $c->tipo_comprobante !== TipoComprobante::Boleta => 'Este tipo de comprobante no admite baja.',
             ! in_array($c->estado, [EstadoComprobante::Aceptado, EstadoComprobante::Observado], true) => 'Solo se puede dar de baja un comprobante aceptado por SUNAT.',

@@ -4,9 +4,11 @@ namespace Tests\Feature;
 
 use App\Enums\EstadoComprobante;
 use App\Enums\EstadoPedido;
+use App\Enums\EstadoVenta;
 use App\Enums\TipoComprobante;
 use App\Enums\TipoDocumentoIdentidad;
 use App\Filament\Resources\Comprobantes\ComprobanteResource;
+use App\Filament\Resources\Comprobantes\Pages\CreateComprobante;
 use App\Filament\Resources\Pedidos\Pages\ViewPedido;
 use App\Filament\Resources\Pedidos\PedidoResource;
 use App\Filament\Resources\Ventas\Pages\ListVentas;
@@ -16,6 +18,7 @@ use App\Models\Comprobante;
 use App\Models\Empresa;
 use App\Models\Pedido;
 use App\Models\User;
+use App\Services\Facturacion\BajaService;
 use App\Services\Facturacion\EmisionService;
 use App\Services\Facturacion\Gior\GiorDocumento;
 use App\Services\Pedidos\PedidoService;
@@ -414,5 +417,103 @@ class AnticipoTest extends TestCase
         Livewire::test(ListVentas::class)
             ->assertSee("Anticipo de {$pedido->codigo}")
             ->assertSee("Comprobante final de {$pedido->codigo}");
+    }
+
+    /** The note as the screen builds it from the document it voids. */
+    private function creditNote(Comprobante $ref): Comprobante
+    {
+        Livewire::withQueryParams(['referencia' => $ref->id, 'tipo' => '07', 'motivo' => '01'])
+            ->test(CreateComprobante::class)
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        return Comprobante::latest('id')->firstOrFail();
+    }
+
+    public function test_an_order_paid_with_an_advance_is_voided_one_document_at_a_time(): void
+    {
+        foreach ([[TipoComprobante::Factura, 'F001'], [TipoComprobante::Boleta, 'B001']] as [$tipo, $serie]) {
+            $pedido = $this->pedido();
+            $anticipo = $this->emitir(app(AnticipoService::class)->crear($pedido, $tipo, $this->serie($serie), '354'));
+            $final = $this->emitir(app(PedidoService::class)->convertir($pedido->fresh(), $tipo, $this->serie($serie)));
+
+            // In order: the advance waits for the document that deducted it
+            $antes = $this->creditNote($anticipo);
+            $this->assertStringContainsString($final->numero, $this->error(fn () => $this->emitir($antes)));
+
+            $notaFinal = $this->emitir($this->creditNote($final));
+            $this->assertSame(['826.00', '700.00', '126.00'], [$notaFinal->total, $notaFinal->op_gravadas, $notaFinal->igv]);
+            $this->assertSame(EstadoVenta::Anulada, $final->venta->fresh()->estado);
+
+            $notaAnticipo = $this->emitir($antes->fresh());
+            $this->assertSame('354.00', $notaAnticipo->total);
+            $this->assertSame(EstadoVenta::Anulada, $anticipo->venta->fresh()->estado);
+            $this->assertSame('0.00', (string) app(AnticipoService::class)->adelantado($pedido->fresh()));
+        }
+    }
+
+    public function test_a_partial_note_on_the_final_document_keeps_the_advance_locked(): void
+    {
+        $pedido = $this->pedido();
+        $anticipo = $this->anticipo($pedido, '354');
+        $final = $this->emitir($this->final($pedido));
+
+        $parcial = $this->creditNote($final);
+        $parcial->items()->first()->update(['precio_unitario' => '100']);
+        $this->emitir($parcial->fresh());
+
+        $this->assertStringContainsString('ya se descontó', $this->error(fn () => $this->emitir($this->creditNote($anticipo))));
+    }
+
+    public function test_the_note_of_the_final_document_matches_it_to_the_cent_on_large_quantities(): void
+    {
+        $cliente = $this->empresa->clientes()->where('tipo_documento', TipoDocumentoIdentidad::Ruc)->firstOrFail();
+        $pedido = app(PedidoService::class)->crear($this->empresa, ['cliente_id' => $cliente->id], [[
+            'producto_id' => null, 'codigo' => null, 'descripcion' => 'Volante', 'unidad_medida' => 'NIU',
+            'cantidad' => '300', 'precio_unitario' => '3.93', 'tipo_afectacion_igv' => '10',
+        ]]);
+        $this->anticipo($pedido, '100'); // 1,079.00 left over 300 units does not divide evenly
+        $final = $this->emitir($this->final($pedido));
+
+        $nota = $this->emitir($this->creditNote($final));
+
+        $this->assertSame('1079.00', $nota->total);
+        $this->assertSame(300.0, (float) $nota->items->sum('cantidad'));
+    }
+
+    private function voidAtSunat(Comprobante $c): Comprobante
+    {
+        $bajas = app(BajaService::class);
+        $bajas->procesar($bajas->solicitar($c, 'Anulación de la operación', auth()->id()));
+
+        return $c->fresh();
+    }
+
+    public function test_the_order_is_also_voided_one_document_at_a_time_without_credit_notes(): void
+    {
+        foreach ([[TipoComprobante::Factura, 'F001'], [TipoComprobante::Boleta, 'B001']] as [$tipo, $serie]) {
+            $pedido = $this->pedido();
+            $anticipo = $this->emitir(app(AnticipoService::class)->crear($pedido, $tipo, $this->serie($serie), '354'));
+            $final = $this->emitir(app(PedidoService::class)->convertir($pedido->fresh(), $tipo, $this->serie($serie)));
+
+            $this->assertStringContainsString("anula primero {$final->numero}", $this->error(fn () => $this->voidAtSunat($anticipo)));
+
+            foreach ([$final, $anticipo] as $documento) {
+                $anulado = $this->voidAtSunat($documento);
+                $this->assertSame(EstadoComprobante::Anulado, $anulado->estado);
+                $this->assertSame(EstadoVenta::Anulada, $anulado->venta->estado);
+            }
+        }
+    }
+
+    /** The advance can be days older or newer than the final document, so each one picks its own way. */
+    public function test_an_advance_can_be_voided_after_the_final_document_got_its_credit_note(): void
+    {
+        $pedido = $this->pedido();
+        $anticipo = $this->anticipo($pedido, '354');
+        $final = $this->emitir($this->final($pedido));
+        $this->emitir($this->creditNote($final));
+
+        $this->assertSame(EstadoComprobante::Anulado, $this->voidAtSunat($anticipo)->estado);
     }
 }

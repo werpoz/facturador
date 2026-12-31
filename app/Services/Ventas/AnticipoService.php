@@ -20,7 +20,8 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Advances of an order: each one is its own invoice or receipt, and the final document deducts them.
- * An advance is "used" while the document that deducts it is numbered and neither rejected nor voided.
+ * An advance is "used" while the document that deducts it is numbered, not rejected, not voided and not
+ * fully credited by accepted credit notes.
  */
 class AnticipoService
 {
@@ -146,7 +147,58 @@ class AnticipoService
             ->whereNotNull('correlativo')
             ->whereNotIn('estado', self::CAIDOS)
             ->when($excluir, fn ($q, $id) => $q->whereKeyNot($id))
-            ->first();
+            ->get()
+            ->first(fn (Comprobante $d) => ! $this->anuladoPorNotas($d));
+    }
+
+    /**
+     * Lines of a credit note over a document that deducted advances: what it billed, so each line shrinks
+     * in proportion. Voiding it and then each advance credits the whole order exactly once.
+     *
+     * @param  array<string, array<string, mixed>>  $lineas  keyed "item-{id}", as the form holds them
+     * @return array<string, array<string, mixed>>
+     */
+    public function lineasNetas(Comprobante $referencia, array $lineas): array
+    {
+        $items = $referencia->items->keyBy(fn ($i) => 'item-'.$i->id);
+
+        foreach ($referencia->anticiposAplicados->groupBy(fn ($a) => $a->tipo_afectacion_igv->value) as $tipo => $filas) {
+            $delTipo = $items->filter(fn ($i) => $i->tipo_afectacion_igv->value === (string) $tipo);
+            $bruto = $delTipo->reduce(fn (BigDecimal $s, $i) => $s->plus($i->total), BigDecimal::zero());
+            $pendiente = $neto = $bruto->minus($filas->reduce(fn (BigDecimal $s, $a) => $s->plus($a->total), BigDecimal::zero()));
+
+            foreach ($delTipo as $clave => $item) {
+                // The last line takes the rounding left over
+                $importe = $clave === $delTipo->keys()->last() ? $pendiente
+                    : BigDecimal::of($item->total)->multipliedBy($neto)->dividedBy($bruto, 2, RoundingMode::HalfUp);
+                $pendiente = $pendiente->minus($importe);
+
+                $cantidad = BigDecimal::of($item->cantidad);
+                $precio = $importe->dividedBy($cantidad, 4, RoundingMode::HalfUp);
+                $lineas[$clave]['precio_unitario'] = (string) $precio;
+
+                // With many units a 4-decimal price misses by cents: one unit goes apart and absorbs them
+                if (! $cantidad->multipliedBy($precio)->toScale(2, RoundingMode::HalfUp)->isEqualTo($importe)) {
+                    $resto = $cantidad->minus(1);
+                    $lineas[$clave]['cantidad'] = (string) $resto;
+                    $lineas[$clave.'-ajuste'] = array_merge($lineas[$clave], [
+                        'cantidad' => '1',
+                        'precio_unitario' => (string) $importe->minus($resto->multipliedBy($precio)->toScale(2, RoundingMode::HalfUp)),
+                    ]);
+                }
+            }
+        }
+
+        return $lineas;
+    }
+
+    private function anuladoPorNotas(Comprobante $c): bool
+    {
+        return BigDecimal::of((string) Comprobante::query()
+            ->where('comprobante_referencia_id', $c->id)
+            ->where('tipo_comprobante', TipoComprobante::NotaCredito)
+            ->whereIn('estado', self::ACEPTADOS)
+            ->sum('total'))->toScale(2, RoundingMode::HalfUp)->isGreaterThanOrEqualTo($c->total);
     }
 
     /** A draft converted from an order deducts every advance of that order that can be used. */

@@ -616,8 +616,8 @@ class EmisionService
                 if ($ref->moneda !== $c->moneda) {
                     $errores['moneda'] = 'La nota debe estar en la misma moneda que el comprobante de referencia.';
                 }
-                if ($ref->es_anticipo && app(AnticipoService::class)->usadoEn($ref)) {
-                    $errores['comprobante_referencia_id'] = 'Este anticipo ya se descontó en la factura final: no admite notas.';
+                if ($ref->es_anticipo && $final = app(AnticipoService::class)->usadoEn($ref)) {
+                    $errores['comprobante_referencia_id'] = "Este anticipo ya se descontó en {$final->numero}: anula primero ese comprobante con su nota de crédito.";
                 }
                 if ($tipo === TipoComprobante::NotaCredito) {
                     $saldo = $this->saldoAcreditable($ref, excluir: $c);

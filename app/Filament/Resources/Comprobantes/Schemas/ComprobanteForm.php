@@ -20,6 +20,7 @@ use App\Models\Serie;
 use App\Services\Facturacion\CalculadoraTotales;
 use App\Services\Facturacion\DetraccionService;
 use App\Support\Permisos;
+use App\Services\Ventas\AnticipoService;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
 use Closure;
@@ -734,6 +735,10 @@ class ComprobanteForm
                 'precio_unitario' => (string) $i->precio_unitario,
                 'tipo_afectacion_igv' => $i->tipo_afectacion_igv->value,
             ];
+        }
+
+        if ($tipo === TipoComprobante::NotaCredito) {
+            $items = app(AnticipoService::class)->lineasNetas($ref, $items);
         }
 
         if ($tipo === TipoComprobante::NotaDebito) {
