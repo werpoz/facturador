@@ -28,6 +28,12 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    // DNI and RUC lookup; without a token the search button is not shown
+    'jsonpe' => [
+        'url' => env('JSONPE_URL', 'https://api.json.pe/api'),
+        'token' => env('JSONPE_TOKEN'),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),

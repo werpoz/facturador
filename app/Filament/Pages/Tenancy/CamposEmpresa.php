@@ -2,6 +2,9 @@
 
 namespace App\Filament\Pages\Tenancy;
 
+use Filament\Schemas\Components\Utilities\Set;
+use App\Filament\Concerns\BuscarDocumento;
+use App\Enums\TipoDocumentoIdentidad;
 use App\Enums\RegimenTributario;
 use App\Models\Empresa;
 use Filament\Forms\Components\FileUpload;
@@ -30,6 +33,14 @@ class CamposEmpresa
         return [
             TextInput::make('ruc')
                 ->label('RUC')
+                ->suffixAction(BuscarDocumento::accion('ruc', fn () => TipoDocumentoIdentidad::Ruc, function (Set $set, array $datos) {
+                    $set('razon_social', $datos['nombre']);
+                    foreach (['direccion', 'ubigeo', 'departamento', 'provincia', 'distrito'] as $campo) {
+                        if ($datos[$campo]) {
+                            $set($campo, $datos[$campo]);
+                        }
+                    }
+                }))
                 ->required()
                 ->length(11)
                 ->numeric()
@@ -55,7 +66,7 @@ class CamposEmpresa
     {
         return [
             TextInput::make('direccion')->label('Dirección fiscal')->maxLength(255)->columnSpanFull(),
-            TextInput::make('ubigeo')->label('Ubigeo')->length(6)->numeric()->placeholder('150101'),
+            TextInput::make('ubigeo')->label('Ubigeo')->length(6)->inputMode('numeric')->regex('/^\d+$/')->placeholder('150101'),
             TextInput::make('departamento'),
             TextInput::make('provincia'),
             TextInput::make('distrito'),

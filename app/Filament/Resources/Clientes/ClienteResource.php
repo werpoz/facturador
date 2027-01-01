@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources\Clientes;
 
+use Filament\Schemas\Components\Utilities\Set;
+use App\Filament\Concerns\BuscarDocumento;
 use App\Enums\Permiso;
 use App\Enums\TipoDocumentoIdentidad;
 use App\Filament\Concerns\AutorizaBorrado;
@@ -54,10 +56,18 @@ class ClienteResource extends Resource
                 ->live(),
             TextInput::make('numero_documento')
                 ->label('Número de documento')
+                ->suffixAction(BuscarDocumento::accion('numero_documento', fn (Get $get) => self::tipo($get), function (Set $set, array $datos) {
+                    $set('razon_social', $datos['nombre']);
+                    if ($datos['direccion_completa']) {
+                        $set('direccion', $datos['direccion_completa']);
+                    }
+                }))
                 ->required()
                 ->maxLength(15)
                 ->length(fn (Get $get) => self::tipo($get)?->longitud())
-                ->numeric(fn (Get $get) => in_array(self::tipo($get), [TipoDocumentoIdentidad::Dni, TipoDocumentoIdentidad::Ruc], true))
+                // Not numeric(): a number input drops the leading zero of a DNI
+                ->inputMode(fn (Get $get) => self::tipo($get)?->longitud() ? 'numeric' : 'text')
+                ->rules(fn (Get $get) => self::tipo($get)?->longitud() ? ['regex:/^\d+$/'] : [])
                 ->unique(
                     table: Cliente::class,
                     ignoreRecord: true,
@@ -65,7 +75,6 @@ class ClienteResource extends Resource
                         ->where('empresa_id', Filament::getTenant()?->id)
                         ->where('tipo_documento', self::tipo($get)?->value),
                 ),
-            // TODO: agregar aquí un botón (suffixAction) que consulte una API de RUC/DNI y autocomplete
             TextInput::make('razon_social')
                 ->label(fn (Get $get) => self::tipo($get) === TipoDocumentoIdentidad::Ruc ? 'Razón social' : 'Nombre completo')
                 ->required()

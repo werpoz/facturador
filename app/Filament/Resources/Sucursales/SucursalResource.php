@@ -82,7 +82,7 @@ class SucursalResource extends Resource
                 ),
             TextInput::make('direccion')->label('Dirección')->maxLength(255)->columnSpanFull()
                 ->disabled($esPrincipal),
-            TextInput::make('ubigeo')->label('Ubigeo')->length(6)->numeric()->placeholder('150101')
+            TextInput::make('ubigeo')->label('Ubigeo')->length(6)->inputMode('numeric')->regex('/^\d+$/')->placeholder('150101')
                 ->disabled($esPrincipal),
             TextInput::make('departamento')
                 ->disabled($esPrincipal),
